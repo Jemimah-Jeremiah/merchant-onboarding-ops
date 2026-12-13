@@ -3,417 +3,410 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>What the API forgets — an investigation into Outpost's onboarding API</title>
-<meta name="description" content="An independent investigation into information loss in Outpost's partner onboarding API. Synthetic data, local test logic, no connection to Outpost.">
+<title>What the API forgets — Outpost partner onboarding</title>
+<meta name="description" content="An independent investigation into information loss in a partner onboarding API. Synthetic data, local test logic.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;450;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#FAFAF8; --surface:#FFFFFF; --raised:#F4F3F0;
-  --ink:#131312; --body:#45443F; --muted:#78766F; --faint:#A3A09A;
-  --line:#E7E5E0; --line-mid:#CFCCC5; --rule:#131312;
-  --lost:#A33A2E; --lost-bg:#A33A2E0D;
-  --kept:#2A6350; --kept-bg:#2A63500D;
-  --unknown:#8A6A1C; --unknown-bg:#8A6A1C0D;
-  --sans:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
-  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  --pad:clamp(1.15rem,4vw,3rem);
+  --paper:#F6F6F4; --card:#FFFFFF; --sunk:#EFEFEC;
+  --ink:#0C0C0B; --text:#3A3A37; --dim:#75756F; --ghost:#A8A8A2;
+  --hair:#DFDFD9; --rule:#0C0C0B;
+  --sig:#B4231F;
+  --s:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --m:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gut:clamp(1.1rem,4.5vw,4rem);
+  --max:1080px;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
-body{margin:0;background:var(--bg);color:var(--body);font-family:var(--sans);
-  font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01"}
-:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--text);font-family:var(--s);
+  font-size:15.5px;line-height:1.55;-webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
 button{font:inherit;cursor:pointer}
-.wrap{max-width:1140px;margin:0 auto;padding:0 var(--pad)}
+.w{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mono{font-family:var(--m)}
+.lab{font-family:var(--m);font-size:.66rem;font-weight:500;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--dim)}
 
-/* ─── hero ─── */
-.hero{padding:clamp(2.6rem,7vh,5rem) 0 clamp(2rem,5vh,3.2rem)}
-.eyebrow{display:inline-flex;align-items:center;gap:.5rem;font-family:var(--mono);
-  font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--lost);
-  border:1px solid var(--lost);padding:.28rem .62rem;border-radius:100px;margin:0 0 1.5rem}
-.eyebrow::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--lost)}
-.hero h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.4rem,6.4vw,4.4rem);
-  line-height:1.03;letter-spacing:-.018em;color:var(--ink);margin:0 0 1.15rem;max-width:17ch}
-.hero h1 em{font-style:italic;color:var(--lost)}
-.lede{font-size:clamp(1.02rem,1.7vw,1.22rem);line-height:1.55;color:var(--body);
-  max-width:58ch;margin:0 0 1.5rem}
-.byline{font-size:.86rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.45rem .9rem;align-items:center}
-.byline b{color:var(--ink);font-weight:600}
-.byline a{color:var(--body);text-decoration:none;border-bottom:1px solid var(--line-mid);padding-bottom:1px}
-.byline a:hover{color:var(--ink);border-bottom-color:var(--ink)}
-.byline .sep{color:var(--faint)}
+/* ── masthead ── */
+.mast{border-bottom:1px solid var(--rule);padding:1rem 0 .85rem}
+.mast-in{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+.mast .who{font-family:var(--m);font-size:.7rem;letter-spacing:.06em;color:var(--ink);font-weight:500}
+.mast nav{display:flex;gap:1.1rem;flex-wrap:wrap}
+.mast nav a{font-family:var(--m);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--dim);text-decoration:none}
+.mast nav a:hover{color:var(--ink)}
 
-/* ─── scoreboard: the finding, in two numbers ─── */
-.board{border-top:1px solid var(--rule);border-bottom:1px solid var(--line);
-  padding:clamp(1.4rem,3.5vh,2.2rem) 0 clamp(1.5rem,4vh,2.4rem)}
-.board-h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;
-  flex-wrap:wrap;margin:0 0 clamp(1.2rem,3vh,1.8rem)}
-.board-h h2{font-size:.78rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
-  color:var(--muted);margin:0}
-.board-h .ctx{font-family:var(--mono);font-size:.74rem;color:var(--faint)}
-.scores{display:grid;grid-template-columns:1fr auto 1fr;gap:clamp(.8rem,3vw,2.4rem);align-items:stretch}
-@media (max-width:760px){.scores{grid-template-columns:1fr;gap:.9rem}}
-.side{padding:clamp(1rem,2.6vw,1.6rem);border-radius:4px;border:1px solid var(--line);
-  background:var(--surface);display:flex;flex-direction:column}
-.side.l{border-color:#A33A2E33;background:var(--lost-bg)}
-.side.r{border-color:#2A635033;background:var(--kept-bg)}
-.side .cap{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;
-  margin:0 0 .9rem;font-weight:500}
-.side.l .cap{color:var(--lost)} .side.r .cap{color:var(--kept)}
-.metric{display:flex;align-items:baseline;gap:.65rem;padding:.42rem 0}
-.metric + .metric{border-top:1px solid var(--line)}
-.metric .num{font-family:var(--serif);font-size:clamp(2.1rem,5.4vw,3.1rem);line-height:.95;
-  letter-spacing:-.02em;min-width:1.6ch;font-variant-numeric:lining-nums tabular-nums}
-.side.l .metric .num{color:var(--lost)} .side.r .metric .num{color:var(--kept)}
-.metric .lbl{font-size:.88rem;line-height:1.3;color:var(--body)}
-.vs{display:flex;align-items:center;justify-content:center;font-family:var(--mono);
-  font-size:.7rem;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
-@media (max-width:760px){.vs{padding:.1rem 0}}
-.verdict{margin:clamp(1.1rem,3vh,1.6rem) 0 0;font-size:clamp(.96rem,1.5vw,1.08rem);
-  line-height:1.55;color:var(--ink);max-width:70ch}
+/* ── title block ── */
+.head{padding:clamp(2.6rem,8vh,5.5rem) 0 clamp(1.8rem,4vh,2.8rem);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,21rem);
+  gap:clamp(1.4rem,5vw,4rem);align-items:end}
+@media (max-width:820px){.head{grid-template-columns:1fr;align-items:start;gap:1.5rem}}
+.head .meta{margin:0 0 1.3rem;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.head .meta .dot{width:4px;height:4px;background:var(--sig);border-radius:50%}
+h1{font-family:var(--s);font-weight:600;font-size:clamp(2.5rem,7vw,4.6rem);line-height:1.02;
+  letter-spacing:-.035em;color:var(--ink);margin:0;max-width:13ch}
+.head aside{font-size:.94rem;line-height:1.6;color:var(--text);
+  border-left:1px solid var(--rule);padding-left:1.1rem}
+@media (max-width:820px){.head aside{border-left:0;border-top:1px solid var(--rule);
+  padding:1rem 0 0;max-width:62ch}}
+.head aside p{margin:0 0 .6rem} .head aside p:last-child{margin:0}
+.head aside b{color:var(--ink);font-weight:600}
+
+/* ── ledger: the finding ── */
+.ledger{border-top:2px solid var(--rule);padding-top:.9rem;margin-bottom:clamp(1.6rem,4vh,2.4rem)}
+.ledger-h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;
+  flex-wrap:wrap;margin-bottom:.4rem}
+.lg{width:100%;border-collapse:collapse}
+.lg th{font-family:var(--m);font-size:.64rem;font-weight:500;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--dim);padding:.5rem 0 .55rem;border-bottom:1px solid var(--hair);
+  text-align:right;white-space:nowrap}
+.lg th:first-child{text-align:left}
+.lg th.k{color:var(--sig)}
+.lg td{padding:.1rem 0;border-bottom:1px solid var(--hair);vertical-align:baseline}
+.lg tr:last-child td{border-bottom:0}
+.lg td.n{text-align:right;font-family:var(--m);font-weight:400;
+  font-size:clamp(1.9rem,5.2vw,3rem);line-height:1.25;letter-spacing:-.04em;color:var(--ink)}
+.lg td.n.gone{color:var(--sig)}
+.lg td.lbl{font-size:.92rem;color:var(--text);padding-right:1rem}
+.lg td.lbl span{display:block;font-family:var(--m);font-size:.64rem;color:var(--ghost);
+  letter-spacing:.04em;margin-top:-.1rem}
+.verdict{font-size:clamp(.95rem,1.6vw,1.06rem);line-height:1.5;color:var(--ink);
+  margin:1.1rem 0 0;max-width:68ch;border-left:2px solid var(--sig);padding-left:.95rem}
 .verdict b{font-weight:600}
+.verdict.idle{border-left-color:var(--hair);color:var(--dim)}
 
-/* ─── controls ─── */
-.rail{position:sticky;top:0;z-index:20;background:var(--bg);
-  border-bottom:1px solid var(--line);margin-bottom:clamp(1.6rem,4vh,2.4rem)}
-.rail-in{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding:.8rem 0}
-.rail .tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--faint);margin-right:.2rem}
-.btn{background:var(--surface);color:var(--ink);border:1px solid var(--line-mid);
-  padding:.5rem 1rem;font-size:.88rem;border-radius:3px;font-weight:500;
-  transition:background .15s,border-color .15s,color .15s}
+/* ── control rail ── */
+.rail{position:sticky;top:0;z-index:30;background:var(--paper);
+  border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.rail-in{display:flex;gap:.45rem;align-items:center;padding:.7rem 0;flex-wrap:wrap}
+.btn{background:transparent;color:var(--ink);border:1px solid var(--hair);
+  padding:.44rem .9rem;font-size:.85rem;font-weight:450;border-radius:2px;
+  transition:border-color .12s,background .12s,color .12s}
 .btn:hover:not(:disabled){border-color:var(--ink)}
-.btn:disabled{color:var(--faint);border-color:var(--line);cursor:default}
-.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.btn.primary:hover:not(:disabled){background:#2E2E2B;border-color:#2E2E2B}
-.btn.quiet{border-color:var(--line);color:var(--muted)}
-.btn.quiet:hover{color:var(--lost);border-color:var(--lost)}
-.btn.sm{padding:.36rem .72rem;font-size:.8rem}
-select{font:inherit;font-size:.88rem;padding:.5rem .7rem;border:1px solid var(--line-mid);
-  background:var(--surface);border-radius:3px;color:var(--ink);max-width:min(18rem,48vw)}
-.step-count{margin-left:auto;font-family:var(--mono);font-size:.76rem;color:var(--muted);white-space:nowrap}
+.btn:disabled{color:var(--ghost);cursor:default}
+.btn.go{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:500}
+.btn.go:hover:not(:disabled){background:var(--sig);border-color:var(--sig)}
+.btn.go:disabled{background:transparent;color:var(--ghost);border-color:var(--hair)}
+.btn.sm{padding:.33rem .68rem;font-size:.78rem}
+select{font:inherit;font-size:.85rem;padding:.44rem .6rem;border:1px solid var(--hair);
+  background:transparent;border-radius:2px;color:var(--ink);max-width:min(17rem,46vw)}
+.count{margin-left:auto;font-family:var(--m);font-size:.72rem;color:var(--dim);white-space:nowrap}
 
-/* ─── timeline ─── */
-.tl-wrap{margin-bottom:clamp(1.8rem,4vh,2.6rem)}
-h3.sec{font-size:.78rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
-  color:var(--muted);margin:0 0 .3rem}
-p.sec-sub{font-size:.88rem;color:var(--muted);margin:0 0 1.1rem;max-width:62ch}
-.tl{display:flex;gap:0;overflow-x:auto;padding-bottom:.5rem;scrollbar-width:thin}
-.tl-step{flex:1 0 128px;min-width:128px;border-left:1px solid var(--line);
-  padding:0 0 0 .75rem;position:relative}
-.tl-step:first-child{border-left:1px solid var(--rule)}
-.tl-step .dot{position:absolute;left:-4.5px;top:.15rem;width:8px;height:8px;border-radius:50%;
-  background:var(--line-mid);border:1px solid var(--bg)}
-.tl-step.on .dot{background:var(--ink)}
-.tl-step .st{font-family:var(--mono);font-size:.66rem;letter-spacing:.03em;color:var(--muted);
-  margin:0 0 .3rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-step.on .st{color:var(--ink);font-weight:500}
-.tl-step .when{font-family:var(--mono);font-size:.62rem;color:var(--faint);display:block;margin-bottom:.45rem}
-.tl-step .marks{display:flex;flex-direction:column;gap:.2rem}
-.tl-step .mk{font-size:.7rem;line-height:1.3;padding-left:.7rem;position:relative;color:var(--muted)}
-.tl-step .mk::before{content:"";position:absolute;left:0;top:.46em;width:4px;height:4px;border-radius:50%}
-.tl-step .mk.add{color:var(--kept)} .tl-step .mk.add::before{background:var(--kept)}
-.tl-step .mk.del{color:var(--lost)} .tl-step .mk.del::before{background:var(--lost)}
-.tl-step .mk.inf{color:var(--unknown)} .tl-step .mk.inf::before{background:var(--unknown)}
-.tl-empty{font-size:.88rem;color:var(--faint);font-style:italic;padding:.6rem 0}
+/* ── sections ── */
+section{padding:clamp(1.8rem,4.5vh,2.8rem) 0 0}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;
+  flex-wrap:wrap;border-bottom:1px solid var(--rule);padding-bottom:.5rem;margin-bottom:1rem}
+.sh h2{font-size:.92rem;font-weight:600;color:var(--ink);margin:0;letter-spacing:-.005em}
+.sh .n{font-family:var(--m);font-size:.64rem;letter-spacing:.09em;color:var(--ghost)}
+.note{font-size:.88rem;color:var(--dim);margin:0 0 1.1rem;max-width:66ch}
 
-/* ─── three findings ─── */
-.finds{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(.9rem,2.4vw,1.6rem);
-  margin-bottom:clamp(1.8rem,4vh,2.6rem)}
-@media (max-width:860px){.finds{grid-template-columns:1fr}}
-.find{background:var(--surface);border:1px solid var(--line);border-radius:4px;
-  padding:clamp(1rem,2.4vw,1.4rem);border-top:2px solid}
-.find.a{border-top-color:var(--lost)} .find.b{border-top-color:var(--kept)} .find.c{border-top-color:var(--unknown)}
-.find h4{font-size:.98rem;font-weight:600;margin:0 0 .18rem;color:var(--ink)}
-.find .n{font-family:var(--serif);font-size:1.9rem;line-height:1;margin:0 0 .5rem;
-  font-variant-numeric:lining-nums tabular-nums}
-.find.a .n{color:var(--lost)} .find.b .n{color:var(--kept)} .find.c .n{color:var(--unknown)}
-.find .hint{font-size:.8rem;color:var(--muted);margin:0 0 .85rem;line-height:1.45}
-.find ul{list-style:none;margin:0;padding:0;font-size:.86rem}
-.find li{padding:.52rem 0;border-top:1px solid var(--line);color:var(--body);line-height:1.45}
-.find li:first-child{border-top:0}
-.find li b{color:var(--ink);font-weight:600;display:block;margin-bottom:.1rem}
-.find li code{font-family:var(--mono);font-size:.74rem;color:var(--faint)}
-.find .none{color:var(--faint);font-style:italic;border:0;padding:.4rem 0}
+/* ── sequence strip ── */
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);
+  overflow-x:auto;border-top:1px solid var(--hair);scrollbar-width:thin}
+.cell{border-right:1px solid var(--hair);padding:.7rem .75rem .9rem 0;min-width:0}
+.cell:last-child{border-right:0}
+.cell .ix{font-family:var(--m);font-size:.6rem;color:var(--ghost);letter-spacing:.08em}
+.cell .st{font-family:var(--m);font-size:.7rem;font-weight:500;color:var(--ink);
+  margin:.15rem 0 .1rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.now .st{color:var(--sig)}
+.cell .tm{font-family:var(--m);font-size:.6rem;color:var(--ghost);display:block;margin-bottom:.5rem}
+.cell .mk{font-size:.71rem;line-height:1.35;color:var(--dim);padding-left:.62rem;position:relative;
+  margin-bottom:.16rem}
+.cell .mk::before{content:"";position:absolute;left:0;top:.46em;width:3px;height:3px;background:currentColor}
+.cell .mk.gain{color:var(--ink)}
+.cell .mk.loss{color:var(--sig)}
+.cell .mk.inf{color:var(--dim);font-style:italic}
+.empty{font-size:.86rem;color:var(--ghost);padding:.9rem 0}
 
-/* ─── queue ─── */
-.qwrap{background:var(--surface);border:1px solid var(--line);border-radius:4px;
-  padding:clamp(1rem,2.4vw,1.5rem);margin-bottom:clamp(1.8rem,4vh,2.6rem);overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:540px}
-th{text-align:left;font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;
-  font-weight:400;color:var(--faint);padding:0 1rem .6rem 0;border-bottom:1px solid var(--rule);white-space:nowrap}
-td{padding:.85rem 1rem .85rem 0;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-td.mono{font-family:var(--mono);font-size:.8rem;white-space:nowrap}
-td b{color:var(--ink);font-weight:600}
-td .sub{display:block;font-size:.78rem;color:var(--faint);margin-top:.12rem}
-.chip{display:inline-block;font-family:var(--mono);font-size:.66rem;padding:.14rem .45rem;
-  border:1px solid var(--line-mid);border-radius:100px;color:var(--muted);white-space:nowrap}
-.chip.warn{color:var(--unknown);border-color:#8A6A1C55}
-.foot-note{font-size:.8rem;color:var(--faint);margin:.95rem 0 0;line-height:1.5;max-width:76ch}
+/* ── findings ── */
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--hair)}
+@media (max-width:880px){.cols{grid-template-columns:1fr}}
+.col{border-right:1px solid var(--hair);padding:.95rem 1.4rem .9rem 0}
+.col:last-child{border-right:0}
+@media (max-width:880px){.col{border-right:0;border-bottom:1px solid var(--hair);padding-right:0}
+  .col:last-child{border-bottom:0}}
+.col .top{display:flex;align-items:baseline;gap:.55rem;margin-bottom:.1rem}
+.col .big{font-family:var(--m);font-size:1.7rem;line-height:1;letter-spacing:-.04em;color:var(--ink)}
+.col.a .big{color:var(--sig)}
+.col h3{font-size:.86rem;font-weight:600;color:var(--ink);margin:0}
+.col .cue{font-size:.76rem;color:var(--ghost);margin:.15rem 0 .7rem;line-height:1.4}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{font-size:.82rem;line-height:1.45;padding:.42rem 0;border-top:1px solid var(--hair);color:var(--text)}
+.col li:first-child{border-top:0}
+.col li b{display:block;color:var(--ink);font-weight:500}
+.col li code{font-family:var(--m);font-size:.68rem;color:var(--ghost)}
+.col li.nil{color:var(--ghost);border:0;padding:.35rem 0}
 
-/* ─── disclosure sections ─── */
-details.block{background:var(--surface);border:1px solid var(--line);border-radius:4px;
-  margin-bottom:.7rem;overflow:hidden}
-details.block > summary{cursor:pointer;list-style:none;padding:.95rem clamp(1rem,2.4vw,1.4rem);
-  font-size:.95rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:.6rem}
-details.block > summary::-webkit-details-marker{display:none}
-details.block > summary::before{content:"+";font-family:var(--mono);color:var(--muted);
-  font-weight:400;width:1ch;flex:none}
-details.block[open] > summary::before{content:"−"}
-details.block > summary .hint{margin-left:auto;font-size:.8rem;font-weight:400;color:var(--faint)}
-details.block .inner{padding:0 clamp(1rem,2.4vw,1.4rem) clamp(1rem,2.4vw,1.4rem);
-  border-top:1px solid var(--line);padding-top:1.1rem}
-pre{font-family:var(--mono);font-size:.76rem;line-height:1.6;margin:0;white-space:pre-wrap;
-  word-break:break-word;color:var(--body);background:var(--raised);padding:.9rem;border-radius:3px;
-  max-height:400px;overflow:auto}
+/* ── queue ── */
+.qt{width:100%;border-collapse:collapse;font-size:.85rem;min-width:540px}
+.qwrap{overflow-x:auto;border-top:1px solid var(--hair)}
+.qt th{font-family:var(--m);font-size:.62rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ghost);text-align:left;padding:.6rem 1.2rem .6rem 0;border-bottom:1px solid var(--hair);white-space:nowrap}
+.qt td{padding:.75rem 1.2rem .75rem 0;border-bottom:1px solid var(--hair);vertical-align:top}
+.qt tr:last-child td{border-bottom:0}
+.qt td.m{font-family:var(--m);font-size:.78rem;white-space:nowrap}
+.qt td b{color:var(--ink);font-weight:600}
+.qt td i{display:block;font-style:normal;font-size:.74rem;color:var(--ghost);margin-top:.1rem}
+.tagx{font-family:var(--m);font-size:.62rem;color:var(--ghost);border:1px solid var(--hair);
+  padding:.08rem .35rem;white-space:nowrap}
+.tagx.w{color:var(--sig);border-color:#B4231F44}
+.fn{font-size:.76rem;color:var(--ghost);margin:.8rem 0 0;line-height:1.5;max-width:78ch}
 
-/* event log */
-.ev{border-bottom:1px solid var(--line);padding:.8rem 0}
-.ev:last-child{border-bottom:0}
+/* ── disclosure ── */
+details.d{border-bottom:1px solid var(--hair)}
+details.d > summary{cursor:pointer;list-style:none;padding:.85rem 0;font-size:.88rem;
+  font-weight:500;color:var(--ink);display:flex;align-items:baseline;gap:.7rem}
+details.d > summary::-webkit-details-marker{display:none}
+details.d > summary::before{content:"+";font-family:var(--m);color:var(--ghost);font-weight:400;width:1ch;flex:none}
+details.d[open] > summary::before{content:"–"}
+details.d > summary .aux{margin-left:auto;font-family:var(--m);font-size:.68rem;color:var(--ghost);font-weight:400}
+details.d .in{padding:0 0 1.2rem}
+pre{font-family:var(--m);font-size:.73rem;line-height:1.65;margin:0;white-space:pre-wrap;
+  word-break:break-word;color:var(--text);background:var(--sunk);padding:.85rem;max-height:380px;overflow:auto}
+
+.ev{border-top:1px solid var(--hair);padding:.65rem 0}
+.ev:first-child{border-top:0}
 .ev-h{display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
-.kind{font-family:var(--mono);font-size:.66rem;padding:.12rem .45rem;border-radius:100px;border:1px solid}
-.kind.k-obs{color:var(--muted);border-color:var(--line-mid)}
-.kind.k-trn{color:var(--ink);border-color:var(--line-mid)}
-.kind.k-add{color:var(--kept);border-color:#2A635055}
-.kind.k-del{color:var(--lost);border-color:#A33A2E55}
-.kind.k-inf{color:var(--unknown);border-color:#8A6A1C55}
-.ev .at{margin-left:auto;font-family:var(--mono);font-size:.68rem;color:var(--faint)}
-.ev .ttl{font-size:.9rem;color:var(--ink);margin-top:.35rem;line-height:1.45}
-.ev .meta{font-family:var(--mono);font-size:.7rem;color:var(--muted);margin-top:.2rem}
-.ev .say{font-size:.82rem;color:var(--unknown);margin-top:.28rem;line-height:1.45}
-.ev details{margin-top:.4rem}
-.ev summary{cursor:pointer;font-size:.72rem;color:var(--faint);list-style:none}
+.kd{font-family:var(--m);font-size:.62rem;letter-spacing:.04em;padding:.06rem .4rem;border:1px solid var(--hair);color:var(--dim)}
+.kd.g{color:var(--ink);border-color:var(--ink)}
+.kd.r{color:var(--sig);border-color:#B4231F44}
+.ev .at{margin-left:auto;font-family:var(--m);font-size:.64rem;color:var(--ghost)}
+.ev .t{font-size:.85rem;color:var(--ink);margin-top:.28rem;line-height:1.45}
+.ev .m{font-family:var(--m);font-size:.66rem;color:var(--dim);margin-top:.15rem}
+.ev .s{font-size:.78rem;color:var(--dim);margin-top:.22rem;line-height:1.45;font-style:italic}
+.ev details{margin-top:.35rem}
+.ev summary{cursor:pointer;font-family:var(--m);font-size:.64rem;color:var(--ghost);list-style:none}
 .ev summary::-webkit-details-marker{display:none}
-.ev summary::before{content:"▸ ";font-size:.6rem}
-.ev details[open] summary::before{content:"▾ "}
 
-/* import */
-.caution{font-size:.84rem;color:var(--lost);background:var(--lost-bg);border:1px solid #A33A2E33;
-  padding:.75rem .9rem;border-radius:3px;margin:0 0 .9rem;line-height:1.5}
-.caution b{font-weight:600}
-textarea{width:100%;font-family:var(--mono);font-size:.78rem;line-height:1.6;padding:.8rem;
-  border:1px solid var(--line-mid);background:var(--raised);color:var(--ink);border-radius:3px;
-  min-height:130px;resize:vertical}
-textarea:focus{outline:none;border-color:var(--ink);background:var(--surface)}
-.msg{font-family:var(--mono);font-size:.76rem;margin-top:.8rem;padding:.65rem .8rem;
-  border-left:2px solid;background:var(--raised);border-radius:0 3px 3px 0;line-height:1.5}
-.msg.ok{border-color:var(--kept);color:var(--kept)}
-.msg.bad{border-color:var(--lost);color:var(--lost)}
-.msg.warn{border-color:var(--unknown);color:var(--unknown)}
-.row{display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap}
-.prose{font-size:.9rem;color:var(--body);max-width:72ch;line-height:1.6}
-.prose p{margin:0 0 .7rem} .prose p:last-child{margin-bottom:0}
+.warnbox{font-size:.82rem;color:var(--sig);border:1px solid #B4231F33;padding:.7rem .85rem;
+  margin:0 0 .85rem;line-height:1.5}
+.warnbox b{font-weight:600}
+textarea{width:100%;font-family:var(--m);font-size:.75rem;line-height:1.6;padding:.75rem;
+  border:1px solid var(--hair);background:var(--sunk);color:var(--ink);border-radius:2px;
+  min-height:124px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--ink);background:var(--card)}
+.msg{font-family:var(--m);font-size:.73rem;margin-top:.7rem;padding:.6rem .75rem;
+  border-left:2px solid var(--hair);background:var(--sunk);line-height:1.5;color:var(--dim)}
+.msg.ok{border-color:var(--ink);color:var(--ink)}
+.msg.bad{border-color:var(--sig);color:var(--sig)}
+.row{display:flex;gap:.45rem;margin-top:.7rem;flex-wrap:wrap}
+.prose{font-size:.86rem;color:var(--text);max-width:74ch;line-height:1.6}
+.prose p{margin:0 0 .6rem} .prose p:last-child{margin:0}
 .prose b{color:var(--ink);font-weight:600}
-.prose code{font-family:var(--mono);font-size:.8rem;color:var(--ink)}
-.tbl-sm{font-size:.84rem}
-.tbl-sm td{padding:.5rem 1rem .5rem 0}
+.prose code{font-family:var(--m);font-size:.76rem;color:var(--ink)}
+.rules{width:100%;border-collapse:collapse;font-size:.82rem;margin:.3rem 0 .8rem}
+.rules td{padding:.42rem 1.1rem .42rem 0;border-bottom:1px solid var(--hair);vertical-align:top}
+.rules tr:last-child td{border-bottom:0}
+.rules td:first-child{white-space:nowrap;color:var(--ink);font-weight:500}
 
-/* footer */
-.foot{border-top:1px solid var(--rule);margin-top:clamp(2.4rem,6vh,4rem);
-  padding:1.8rem 0 3.2rem;font-size:.84rem;color:var(--muted);max-width:76ch;line-height:1.6}
-.foot p{margin:0 0 .6rem} .foot p:last-child{margin-bottom:0}
-.foot b{color:var(--ink);font-weight:600}
-.foot a{color:var(--body);border-bottom:1px solid var(--line-mid);text-decoration:none}
+.foot{border-top:2px solid var(--rule);margin-top:clamp(2.4rem,6vh,4rem);padding:1.5rem 0 3rem;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.2rem 2rem}
+.foot div p{font-size:.8rem;color:var(--dim);margin:0;line-height:1.55}
+.foot div p.h{font-family:var(--m);font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink);margin-bottom:.35rem;font-weight:500}
+.foot a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--hair)}
 .foot a:hover{color:var(--ink);border-bottom-color:var(--ink)}
 
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#121311; --surface:#1A1B19; --raised:#212220;
-    --ink:#F0EFEB; --body:#B8B6AF; --muted:#8C8A83; --faint:#64625C;
-    --line:#2B2C29; --line-mid:#3D3E3A; --rule:#F0EFEB;
-    --lost:#E08A7D; --lost-bg:#E08A7D12;
-    --kept:#7FBCA2; --kept-bg:#7FBCA212;
-    --unknown:#D4B468; --unknown-bg:#D4B46812;
+    --paper:#0D0D0C; --card:#141413; --sunk:#171716;
+    --ink:#F2F2EE; --text:#B2B2AC; --dim:#85857E; --ghost:#5C5C57;
+    --hair:#262623; --rule:#F2F2EE; --sig:#E2655C;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#121311; --surface:#1A1B19; --raised:#212220;
-  --ink:#F0EFEB; --body:#B8B6AF; --muted:#8C8A83; --faint:#64625C;
-  --line:#2B2C29; --line-mid:#3D3E3A; --rule:#F0EFEB;
-  --lost:#E08A7D; --lost-bg:#E08A7D12;
-  --kept:#7FBCA2; --kept-bg:#7FBCA212;
-  --unknown:#D4B468; --unknown-bg:#D4B46812;
+  --paper:#0D0D0C; --card:#141413; --sunk:#171716;
+  --ink:#F2F2EE; --text:#B2B2AC; --dim:#85857E; --ghost:#5C5C57;
+  --hair:#262623; --rule:#F2F2EE; --sig:#E2655C;
 }
 </style>
 </head>
 <body>
 
-<header class="wrap hero">
-  <p class="eyebrow">Synthetic data · no connection to Outpost</p>
-  <h1>An API that <em>forgets</em> why it said no.</h1>
-  <p class="lede">Outpost's partner onboarding API discards reviewer comments when an application
-    is resubmitted, and overwrites the submission timestamp each time. After two review rounds,
-    nobody can reconstruct what was raised or how long anything took. This is that loss, made
-    visible.</p>
-  <p class="byline">
-    <span>By <b>Jemimah Jeremiah</b></span>
-    <span class="sep">·</span>
+<div class="w">
+<header class="mast"><div class="mast-in">
+  <span class="who">Jemimah Jeremiah</span>
+  <nav>
+    <a href="RESEARCH.md">Research</a>
+    <a href="PRODUCT.md">Rationale</a>
+    <a href="TESTS.md">Tests</a>
     <a href="https://jemimah-jeremiah.netlify.app">Portfolio</a>
-    <span class="sep">·</span>
-    <a href="RESEARCH.md">Research findings</a>
-    <span class="sep">·</span>
-    <a href="PRODUCT.md">Product rationale</a>
-    <span class="sep">·</span>
-    <a href="TESTS.md">Test results</a>
-  </p>
-</header>
+  </nav>
+</div></header>
 
-<section class="wrap board" aria-labelledby="board-h">
-  <div class="board-h">
-    <h2 id="board-h">The same application, two sources of truth</h2>
-    <span class="ctx" id="boardCtx">press Run the sequence to begin</span>
+<div class="head">
+  <div>
+    <p class="meta lab"><span class="dot"></span>Investigation 01 · December 2026 · Synthetic data</p>
+    <h1>What the API forgets</h1>
   </div>
-  <div class="scores">
-    <div class="side l">
-      <p class="cap">Still in the latest API response</p>
-      <div id="scoreL"></div>
-    </div>
-    <div class="vs" aria-hidden="true">versus</div>
-    <div class="side r">
-      <p class="cap">Held by a partner-side recorder</p>
-      <div id="scoreR"></div>
-    </div>
-  </div>
-  <p class="verdict" id="verdict">Step through a synthetic polling sequence and watch the two
-    diverge. Nothing is hardcoded: every number is derived from recorded observations.</p>
-</section>
-
-<div class="rail">
-  <div class="wrap rail-in">
-    <span class="tag">Sequence</span>
-    <select id="scn" aria-label="Choose a polling sequence"></select>
-    <button class="btn primary" id="all">Run the sequence</button>
-    <button class="btn" id="step">Step once</button>
-    <button class="btn quiet" id="reset">Reset</button>
-    <span class="step-count" id="pos"></span>
-  </div>
+  <aside>
+    <p>Outpost's partner onboarding API clears reviewer comments on resubmission and overwrites
+       <b>audit.submittedAt</b> each time. There is no transition log.</p>
+    <p>After two review rounds a partner cannot say what was raised, or how long anything waited.
+       Below, that loss is measured.</p>
+  </aside>
 </div>
 
-<main class="wrap">
+<section class="ledger" style="padding-top:0" aria-labelledby="lh">
+  <div class="ledger-h">
+    <span class="lab" id="lh">One application, two records</span>
+    <span class="lab" id="ctx">not yet run</span>
+  </div>
+  <table class="lg">
+    <thead><tr>
+      <th>&nbsp;</th>
+      <th class="k">In the API now</th>
+      <th>Recorded</th>
+    </tr></thead>
+    <tbody id="ledger"></tbody>
+  </table>
+  <p class="verdict idle" id="verdict">Run the sequence. Every figure is derived from recorded
+    observations, not written in.</p>
+</section>
+</div>
 
-<section class="tl-wrap" aria-labelledby="tl-h">
-  <h3 class="sec" id="tl-h">What happened, observation by observation</h3>
-  <p class="sec-sub">Each column is one poll. Green is captured, red is information that vanished
-    from the response, amber is something inferred rather than seen.</p>
-  <div class="tl" id="tl"><p class="tl-empty">Nothing observed yet.</p></div>
+<div class="rail"><div class="w rail-in">
+  <select id="scn" aria-label="Polling sequence"></select>
+  <button class="btn go" id="all">Run sequence</button>
+  <button class="btn" id="step">Step</button>
+  <button class="btn" id="reset">Reset</button>
+  <span class="count" id="pos"></span>
+</div></div>
+
+<main class="w">
+
+<section aria-labelledby="s1">
+  <div class="sh"><h2 id="s1">Sequence</h2><span class="n">01</span></div>
+  <p class="note">One column per poll. Black marks what was captured, red what left the response,
+    italic what was inferred rather than seen.</p>
+  <div class="strip" id="strip"><p class="empty">Not yet run.</p></div>
 </section>
 
-<section class="finds" aria-label="Findings">
-  <div class="find a">
-    <p class="n" id="nLost">0</p>
-    <h4>Lost from the response</h4>
-    <p class="hint">Visible in an earlier poll, gone from the latest one.</p>
-    <ul id="lost"><li class="none">Nothing yet</li></ul>
-  </div>
-  <div class="find b">
-    <p class="n" id="nKept">0</p>
-    <h4>Preserved by the recorder</h4>
-    <p class="hint">Captured when seen, retained after it disappeared.</p>
-    <ul id="kept"><li class="none">Nothing yet</li></ul>
-  </div>
-  <div class="find c">
-    <p class="n" id="nUnrec">0</p>
-    <h4>Not reliably recoverable</h4>
-    <p class="hint">Beyond both the API and the recorder.</p>
-    <ul id="unrec"><li class="none">Nothing yet</li></ul>
-  </div>
-</section>
-
-<section aria-labelledby="q-h">
-  <h3 class="sec" id="q-h">Exception queue</h3>
-  <p class="sec-sub">Derived entirely from recorded observations. There is no applications list
-    endpoint, so a partner must hold its own.</p>
-  <div class="qwrap" id="queue"><p class="tl-empty">Nothing recorded.</p></div>
-</section>
-
-<h3 class="sec" style="margin-bottom:1rem">Technical detail</h3>
-
-<details class="block">
-  <summary>Latest API response <span class="hint" id="rawHint"></span></summary>
-  <div class="inner"><pre id="livejson">No observation yet.</pre></div>
-</details>
-
-<details class="block">
-  <summary>Recorded event log <span class="hint" id="evHint"></span></summary>
-  <div class="inner">
-    <div id="log"><p class="tl-empty">Nothing recorded.</p></div>
-    <div class="row"><button class="btn sm" id="export">Export event log as JSON</button></div>
-  </div>
-</details>
-
-<details class="block">
-  <summary>Feed the recorder your own response <span class="hint">test the edge cases</span></summary>
-  <div class="inner">
-    <p class="caution"><b>Synthetic data only.</b> Do not paste real merchant details, live API
-      responses, customer information or anything taken from a production system. Whatever you
-      paste is stored in this browser's localStorage. This is a demonstration, not a system
-      cleared to hold anyone's data.</p>
-    <p class="prose" style="margin-bottom:.8rem">Try a duplicate, a missing field, a changed
-      comment message, malformed JSON, a different <code>applicationId</code>, or a
-      <code>submittedAt</code> that moves backwards.</p>
-    <textarea id="paste" spellcheck="false" placeholder='{"applicationId":"...","status":"CHANGES_REQUESTED","comments":[...]}'></textarea>
-    <div class="row">
-      <button class="btn sm primary" id="feed">Record it</button>
-      <button class="btn sm" id="fill">Fill with the last response</button>
+<section aria-labelledby="s2">
+  <div class="sh"><h2 id="s2">Findings</h2><span class="n">02</span></div>
+  <div class="cols">
+    <div class="col a">
+      <div class="top"><span class="big" id="nLost">0</span><h3>Gone from the response</h3></div>
+      <p class="cue">Seen in an earlier poll, absent from the latest.</p>
+      <ul id="lost"><li class="nil">Nothing yet</li></ul>
     </div>
-    <div id="msg"></div>
+    <div class="col b">
+      <div class="top"><span class="big" id="nKept">0</span><h3>Held by the recorder</h3></div>
+      <p class="cue">Captured on sight, kept after it vanished.</p>
+      <ul id="kept"><li class="nil">Nothing yet</li></ul>
+    </div>
+    <div class="col c">
+      <div class="top"><span class="big" id="nUnrec">0</span><h3>Beyond both</h3></div>
+      <p class="cue">Not establishable by polling at all.</p>
+      <ul id="unrec"><li class="nil">Nothing yet</li></ul>
+    </div>
   </div>
-</details>
+</section>
 
-<details class="block">
-  <summary>How the recorder decides <span class="hint">decision rules</span></summary>
-  <div class="inner prose">
-    <p>Each response is validated, then compared against the last one recorded.</p>
-    <table class="tbl-sm"><tbody>
-      <tr><td><b>Identical response</b></td><td>Observation count only; no state event</td></tr>
-      <tr><td><b>Changed status</b></td><td>A transition, timestamped when <i>seen</i>, with the window named</td></tr>
-      <tr><td><b>New comment id</b></td><td>Captured and retained permanently</td></tr>
-      <tr><td><b>Comment no longer present</b></td><td>Marked closed-as-observed; never deleted</td></tr>
-      <tr><td><b>Same id, changed message</b></td><td>A revision; both versions held</td></tr>
-      <tr><td><b><code>submittedAt</code> advanced</b></td><td>A resubmission, or an inferred cycle if no <code>CHANGES_REQUESTED</code> was seen</td></tr>
-      <tr><td><b><code>submittedAt</code> regressed</b></td><td>An anomaly. Nothing inferred, and it does not become the baseline</td></tr>
-      <tr><td><b>Different <code>applicationId</code></b></td><td>Rejected; one application per recorder</td></tr>
-      <tr><td><b>Malformed</b></td><td>Rejected; state untouched</td></tr>
-    </tbody></table>
-    <p style="margin-top:.8rem"><b>Two baselines.</b> <code>lastResponse</code> is whatever arrived
-      most recently. <code>trusted</code> is the last chronologically sound response, and is the
-      only baseline used for timestamp inference. A stale response is kept in the log but does not
-      advance <code>trusted</code>.</p>
-    <p><b>Only <code>REJECTED</code> is final.</b> The documentation states Outpost can move an
-      <code>APPROVED</code> application back to <code>CHANGES_REQUESTED</code>.</p>
-  </div>
-</details>
+<section aria-labelledby="s3">
+  <div class="sh"><h2 id="s3">Exception queue</h2><span class="n">03</span></div>
+  <p class="note">Derived from recorded observations. There is no applications list endpoint, so a
+    partner must hold its own.</p>
+  <div class="qwrap" id="queue"><p class="empty">Not yet run.</p></div>
+</section>
 
-<details class="block">
-  <summary>Recorder test suite <span class="hint">56 assertions</span></summary>
-  <div class="inner">
-    <button class="btn sm" id="runtests">Run tests</button>
-    <div id="testout" style="margin-top:.9rem"></div>
-  </div>
-</details>
+<section aria-labelledby="s4">
+  <div class="sh"><h2 id="s4">Detail</h2><span class="n">04</span></div>
+
+  <details class="d">
+    <summary>Latest API response<span class="aux" id="rawAux"></span></summary>
+    <div class="in"><pre id="livejson">Not yet run.</pre></div>
+  </details>
+
+  <details class="d">
+    <summary>Event log<span class="aux" id="evAux"></span></summary>
+    <div class="in">
+      <div id="log"><p class="empty">Not yet run.</p></div>
+      <div class="row"><button class="btn sm" id="export">Export as JSON</button></div>
+    </div>
+  </details>
+
+  <details class="d">
+    <summary>Feed it your own response<span class="aux">edge cases</span></summary>
+    <div class="in">
+      <p class="warnbox"><b>Synthetic data only.</b> Do not paste real merchant details, live API
+        responses, customer information or anything from a production system. What you paste is
+        stored in this browser's localStorage. This is a demonstration, not a system cleared to
+        hold anyone's data.</p>
+      <p class="prose" style="margin-bottom:.7rem">Try a duplicate, a missing field, an edited
+        comment, malformed JSON, a different <code>applicationId</code>, or a
+        <code>submittedAt</code> that moves backwards.</p>
+      <textarea id="paste" spellcheck="false" placeholder='{"applicationId":"…","status":"CHANGES_REQUESTED","comments":[…]}'></textarea>
+      <div class="row">
+        <button class="btn sm go" id="feed">Record</button>
+        <button class="btn sm" id="fill">Fill with last</button>
+      </div>
+      <div id="msg"></div>
+    </div>
+  </details>
+
+  <details class="d">
+    <summary>Decision rules<span class="aux">how it reads a response</span></summary>
+    <div class="in prose">
+      <table class="rules"><tbody>
+        <tr><td>Identical response</td><td>Counted, no state event</td></tr>
+        <tr><td>Changed status</td><td>Transition, timestamped when <i>seen</i>, window named</td></tr>
+        <tr><td>New comment id</td><td>Captured, kept permanently</td></tr>
+        <tr><td>Comment absent</td><td>Marked closed-as-observed, never deleted</td></tr>
+        <tr><td>Same id, new message</td><td>Revision; both versions held</td></tr>
+        <tr><td><code>submittedAt</code> later</td><td>Resubmission, or inferred cycle if no <code>CHANGES_REQUESTED</code> was seen</td></tr>
+        <tr><td><code>submittedAt</code> earlier</td><td>Anomaly. Nothing inferred, baseline unchanged</td></tr>
+        <tr><td>Other <code>applicationId</code></td><td>Rejected. One application per recorder</td></tr>
+        <tr><td>Malformed</td><td>Rejected, state untouched</td></tr>
+      </tbody></table>
+      <p><b>Two baselines.</b> <code>lastResponse</code> is whatever arrived last.
+        <code>trusted</code> is the last chronologically sound response and is the only baseline for
+        timestamp inference, so a stale response cannot poison it.</p>
+      <p><b>Only <code>REJECTED</code> is final.</b> The documentation states Outpost can move an
+        <code>APPROVED</code> application back to <code>CHANGES_REQUESTED</code>.</p>
+    </div>
+  </details>
+
+  <details class="d">
+    <summary>Test suite<span class="aux">56 assertions</span></summary>
+    <div class="in">
+      <button class="btn sm" id="runtests">Run</button>
+      <div id="testout" style="margin-top:.8rem"></div>
+    </div>
+  </details>
+</section>
 
 <footer class="foot">
-  <p><b>What this is.</b> A proof of concept supporting an independent investigation. It
-     demonstrates a documented property of the API: information visible at one moment cannot be
-     read back later.</p>
-  <p><b>What this is not.</b> Not an Outpost product, not affiliated with or endorsed by Outpost,
-     and not connected to any Outpost system. Every response is synthetic. No credentials are held.</p>
-  <p><b>Honest about its own limits.</b> Polling records what was observed. Transitions that begin
-     and end between observations leave no trace, and every timestamp is an observation time rather
-     than an event time.</p>
-  <p><b>Built by Jemimah Jeremiah</b>, December 2026 ·
-     <a href="https://jemimah-jeremiah.netlify.app">jemimah-jeremiah.netlify.app</a><br>
-     Findings in <a href="RESEARCH.md">RESEARCH.md</a>, reasoning in
-     <a href="PRODUCT.md">PRODUCT.md</a>, executed results in <a href="TESTS.md">TESTS.md</a>.</p>
+  <div>
+    <p class="h">Status</p>
+    <p>Independent investigation. Not an Outpost product, not affiliated with or endorsed by
+       Outpost, not connected to any Outpost system. No credentials held.</p>
+  </div>
+  <div>
+    <p class="h">Data</p>
+    <p>Every response is synthetic and shaped from published documentation. No merchant, reviewer
+       or comment is real.</p>
+  </div>
+  <div>
+    <p class="h">Limits</p>
+    <p>Polling records what was observed. Changes beginning and ending between polls leave no
+       trace, and every timestamp is an observation time.</p>
+  </div>
+  <div>
+    <p class="h">Jemimah Jeremiah</p>
+    <p><a href="https://jemimah-jeremiah.netlify.app">jemimah-jeremiah.netlify.app</a><br>
+       <a href="RESEARCH.md">Research</a> · <a href="PRODUCT.md">Rationale</a> ·
+       <a href="TESTS.md">Tests</a></p>
+  </div>
 </footer>
 </main>
 
@@ -1150,6 +1143,8 @@ function runTests(){
 
 
 
+
+
 /* ══════════════════════════════════════════════════════════════
    UI — presentation only. No recorder logic below this line.
    ══════════════════════════════════════════════════════════════ */
@@ -1168,8 +1163,7 @@ function save(){
 }
 function load(){
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return false;
+    const raw = localStorage.getItem(KEY); if (!raw) return false;
     const d = JSON.parse(raw);
     if (d && d.state){ STATE = d.state; scenarioKey = d.scenarioKey || "three_cycles"; cursor = d.cursor || 0; return true; }
   } catch(e){}
@@ -1179,151 +1173,153 @@ function load(){
 $("scn").innerHTML = Object.keys(SCENARIOS).map(function(k){
   return '<option value="'+k+'">'+esc(SCENARIOS[k].label)+'</option>'; }).join("");
 
-/* ── scoreboard numbers, all derived ── */
-function scoreboard(){
+/* ── ledger ── */
+function ledger(){
   const live = STATE.lastResponse;
-  const liveComments = live ? (live.comments || []).length : 0;
-  const liveSubs = live && live.audit && live.audit.submittedAt ? 1 : 0;
-  const liveMsgs = live && live.audit && live.audit.reviewMessage ? 1 : 0;
-  const heldComments = Object.keys(STATE.comments).length;
-  const heldSubs = STATE.submittedAtSeen.filter(function(v,i,a){ return a.indexOf(v)===i; }).length;
-  const heldMsgs = STATE.reviewMessagesSeen.length;
-  const cycles = STATE.statusSeen.filter(function(s){ return s.status==="CHANGES_REQUESTED"; }).length;
+  const lc = live ? (live.comments || []).length : 0;
+  const ls = live && live.audit && live.audit.submittedAt ? 1 : 0;
+  const lm = live && live.audit && live.audit.reviewMessage ? 1 : 0;
+  const hc = Object.keys(STATE.comments).length;
+  const hs = STATE.submittedAtSeen.filter(function(v,i,a){ return a.indexOf(v)===i; }).length;
+  const hm = STATE.reviewMessagesSeen.length;
+  const cy = STATE.statusSeen.filter(function(s){ return s.status==="CHANGES_REQUESTED"; }).length;
 
-  const L = [[liveComments,"reviewer comments"],[liveSubs,"submission times"],
-             [liveMsgs,"review messages"],[live ? "—" : 0,"review cycles recorded"]];
-  const R = [[heldComments,"reviewer comments"],[heldSubs,"submission times"],
-             [heldMsgs,"review messages"],[cycles,"review cycles recorded"]];
-  const row = function(p){ return '<div class="metric"><span class="num">'+esc(p[0])
-    +'</span><span class="lbl">'+esc(p[1])+'</span></div>'; };
-  $("scoreL").innerHTML = L.map(row).join("");
-  $("scoreR").innerHTML = R.map(row).join("");
+  const rows = [
+    ["Reviewer comments", "comments[]", lc, hc],
+    ["Submission times", "audit.submittedAt", ls, hs],
+    ["Review messages", "audit.reviewMessage", lm, hm],
+    ["Review cycles", "no transition log", live ? "\u2014" : 0, cy]
+  ];
+  $("ledger").innerHTML = rows.map(function(r){
+    const gone = (typeof r[2] === "number" && typeof r[3] === "number" && r[2] < r[3]) || r[2] === "\u2014";
+    return '<tr><td class="lbl">'+esc(r[0])+'<span>'+esc(r[1])+'</span></td>'
+      + '<td class="n'+(gone?' gone':'')+'">'+esc(r[2])+'</td>'
+      + '<td class="n">'+esc(r[3])+'</td></tr>';
+  }).join("");
 
-  const gap = (heldComments - liveComments) + (heldSubs - liveSubs) + (heldMsgs - liveMsgs);
-  $("boardCtx").textContent = live
-    ? STATE.observationCount + " observation" + (STATE.observationCount===1?"":"s") + " recorded"
-    : "press Run the sequence to begin";
-  $("verdict").innerHTML = !live
-    ? 'Step through a synthetic polling sequence and watch the two diverge. Nothing is hardcoded: every number is derived from recorded observations.'
-    : (gap > 0
-       ? '<b>' + gap + ' pieces of information</b> that were visible to a partner earlier in this '
-         + 'application\u2019s life are no longer readable from the API. The recorder holds them '
-         + 'because it captured them at the moment they appeared.'
-       : 'No divergence yet. Keep stepping: the loss appears when the application is resubmitted.');
+  const gap = (hc - lc) + (hs - ls) + (hm - lm);
+  $("ctx").textContent = live
+    ? STATE.observationCount + " observation" + (STATE.observationCount===1?"":"s")
+    : "not yet run";
+  const v = $("verdict");
+  if (!live){
+    v.className = "verdict idle";
+    v.innerHTML = "Run the sequence. Every figure is derived from recorded observations, not written in.";
+  } else if (gap > 0){
+    v.className = "verdict";
+    v.innerHTML = '<b>' + gap + ' items</b> a partner could read earlier in this application\u2019s life '
+      + 'are no longer returned by the API. The recorder holds them only because it was watching '
+      + 'when they appeared.';
+  } else {
+    v.className = "verdict idle";
+    v.innerHTML = "No divergence yet. Keep going: the loss lands on resubmission.";
+  }
 }
 
-/* ── timeline ── */
-function timeline(){
-  const el = $("tl");
-  const obs = STATE.events.filter(function(e){ return e.kind==="observation"; });
-  if (!obs.length){ el.innerHTML = '<p class="tl-empty">Nothing observed yet.</p>'; return; }
-  const byObs = [];
-  let bucket = null;
+/* ── sequence strip ── */
+function strip(){
+  const el = $("strip");
+  const groups = []; let g = null;
   STATE.events.forEach(function(e){
-    if (e.kind === "observation"){ bucket = { obs:e, marks:[] }; byObs.push(bucket); }
-    else if (bucket){
-      if (e.kind === "comment_seen") bucket.marks.push(["add","comment captured"]);
-      else if (e.kind === "comment_revised") bucket.marks.push(["add","comment revised"]);
-      else if (e.kind === "comment_gone") bucket.marks.push(["del","comment vanished"]);
-      else if (e.kind === "resubmitted") bucket.marks.push(["del","submittedAt overwritten"]);
-      else if (e.kind === "inferred_cycle") bucket.marks.push(["inf","cycle inferred, unseen"]);
-      else if (e.kind === "timestamp_anomaly") bucket.marks.push(["inf","anomaly, nothing inferred"]);
-      else if (e.kind === "transition" && e.from !== null) bucket.marks.push(["add", e.from+" → "+e.to]);
+    if (e.kind === "observation"){ g = { o:e, marks:[] }; groups.push(g); }
+    else if (g){
+      if (e.kind === "comment_seen") g.marks.push(["gain","comment captured"]);
+      else if (e.kind === "comment_revised") g.marks.push(["gain","comment revised"]);
+      else if (e.kind === "comment_gone") g.marks.push(["loss","comment cleared"]);
+      else if (e.kind === "resubmitted") g.marks.push(["loss","submittedAt overwritten"]);
+      else if (e.kind === "inferred_cycle") g.marks.push(["inf","cycle inferred"]);
+      else if (e.kind === "timestamp_anomaly") g.marks.push(["inf","anomaly, nothing inferred"]);
+      else if (e.kind === "transition" && e.from !== null) g.marks.push(["gain", e.from+" \u2192 "+e.to]);
     }
   });
-  el.innerHTML = byObs.map(function(b,i){
-    const last = i === byObs.length - 1;
-    return '<div class="tl-step'+(last?' on':'')+'"><span class="dot"></span>'
-      + '<span class="st">'+esc(b.obs.status)+'</span>'
-      + '<span class="when">'+esc(String(b.obs.observedAt).replace("T"," ").replace("Z",""))+'</span>'
-      + '<div class="marks">' + (b.marks.length
-          ? b.marks.map(function(m){ return '<span class="mk '+m[0]+'">'+esc(m[1])+'</span>'; }).join("")
-          : '<span class="mk" style="color:var(--faint)">no change</span>') + '</div></div>';
+  if (!groups.length){ el.innerHTML = '<p class="empty">Not yet run.</p>'; return; }
+  el.innerHTML = groups.map(function(b,i){
+    const last = i === groups.length - 1;
+    return '<div class="cell'+(last?' now':'')+'">'
+      + '<span class="ix">'+String(i+1).padStart(2,"0")+'</span>'
+      + '<span class="st">'+esc(b.o.status)+'</span>'
+      + '<span class="tm">'+esc(String(b.o.observedAt).replace("T"," ").replace("Z",""))+'</span>'
+      + (b.marks.length
+          ? b.marks.map(function(m){ return '<div class="mk '+m[0]+'">'+esc(m[1])+'</div>'; }).join("")
+          : '<div class="mk" style="color:var(--ghost)">unchanged</div>')
+      + '</div>';
   }).join("");
 }
 
 function render(){
   const sc = SCENARIOS[scenarioKey];
   $("scn").value = scenarioKey;
-  $("pos").textContent = cursor + " / " + sc.steps.length + " observations";
+  $("pos").textContent = cursor + " / " + sc.steps.length;
   const done = cursor >= sc.steps.length;
   $("step").disabled = done; $("all").disabled = done;
-  $("all").textContent = done ? "Sequence complete" : (cursor ? "Run the rest" : "Run the sequence");
+  $("all").textContent = done ? "Complete" : (cursor ? "Run rest" : "Run sequence");
 
   $("livejson").textContent = STATE.lastResponse
-    ? JSON.stringify(STATE.lastResponse, null, 2)
-    : "No observation yet.\n\n" + sc.note;
-  $("rawHint").textContent = STATE.lastResponse ? "status " + STATE.lastResponse.status : "";
-  $("evHint").textContent = STATE.events.length
-    ? STATE.events.length + " events from " + STATE.observationCount + " observations" : "";
+    ? JSON.stringify(STATE.lastResponse, null, 2) : "Not yet run.\n\n" + sc.note;
+  $("rawAux").textContent = STATE.lastResponse ? STATE.lastResponse.status : "";
+  $("evAux").textContent = STATE.events.length
+    ? STATE.events.length + " events / " + STATE.observationCount + " observations" : "";
 
-  scoreboard();
-  timeline();
+  ledger(); strip();
 
-  /* event log */
   const log = $("log");
-  if (!STATE.events.length){ log.innerHTML = '<p class="tl-empty">Nothing recorded.</p>'; }
+  if (!STATE.events.length){ log.innerHTML = '<p class="empty">Not yet run.</p>'; }
   else {
     log.innerHTML = STATE.events.slice().reverse().map(function(e,i){
-      const idx = STATE.events.length - i;
-      let k, title, meta = "", say = "";
-      if (e.kind === "observation"){ k=['k-obs','observation'];
-        title = e.identical ? "Response unchanged" : "Response observed"; meta = "status " + e.status; }
-      else if (e.kind === "transition"){ k=['k-trn','transition'];
-        title = (e.from === null ? "(unknown)" : e.from) + " → " + e.to;
-        meta = e.confirmedBy ? "corroborated by " + e.confirmedBy : "no corroborating timestamp"; say = e.note; }
-      else if (e.kind === "comment_seen"){ k=['k-add','comment captured']; title = e.message;
-        meta = e.target.fieldKey || e.target.sectionKey || "unspecified"; say = e.note; }
-      else if (e.kind === "comment_revised"){ k=['k-add','comment revised']; title = e.to;
-        meta = "was: " + e.from; say = e.note; }
-      else if (e.kind === "comment_gone"){ k=['k-del','no longer returned']; title = e.message;
-        meta = e.target.fieldKey || e.target.sectionKey || "unspecified"; say = e.note; }
-      else if (e.kind === "resubmitted"){ k=['k-trn','resubmitted'];
-        title = "submittedAt " + e.previous + " → " + e.current; say = e.note; }
-      else if (e.kind === "inferred_cycle"){ k=['k-inf','inferred, not observed'];
-        title = "submittedAt advanced to " + e.current; say = e.note; }
-      else if (e.kind === "timestamp_anomaly"){ k=['k-inf','anomaly, nothing inferred'];
-        title = "submittedAt " + e.previous + " → " + e.current; meta = e.direction; say = e.note; }
-      else { k=['k-obs', e.kind]; title = e.kind; }
-      return '<div class="ev"><div class="ev-h"><span class="kind '+k[0]+'">'+esc(k[1])+'</span>'
-        + '<span class="at">#'+idx+' · '+esc(e.observedAt)+'</span></div>'
-        + '<div class="ttl">'+esc(title)+'</div>'
-        + (meta ? '<div class="meta">'+esc(meta)+'</div>' : '')
-        + (say ? '<div class="say">'+esc(say)+'</div>' : '')
-        + (e.raw ? '<details><summary>raw response</summary><pre style="margin-top:.4rem">'
+      const ix = STATE.events.length - i;
+      let k, t, m = "", s = "";
+      if (e.kind === "observation"){ k=['','observation'];
+        t = e.identical ? "Response unchanged" : "Response observed"; m = e.status; }
+      else if (e.kind === "transition"){ k=['g','transition'];
+        t = (e.from === null ? "unknown" : e.from) + " \u2192 " + e.to;
+        m = e.confirmedBy ? "corroborated by " + e.confirmedBy : "no corroborating timestamp"; s = e.note; }
+      else if (e.kind === "comment_seen"){ k=['g','captured']; t = e.message;
+        m = e.target.fieldKey || e.target.sectionKey || "unspecified"; s = e.note; }
+      else if (e.kind === "comment_revised"){ k=['g','revised']; t = e.to; m = "was: " + e.from; s = e.note; }
+      else if (e.kind === "comment_gone"){ k=['r','cleared']; t = e.message;
+        m = e.target.fieldKey || e.target.sectionKey || "unspecified"; s = e.note; }
+      else if (e.kind === "resubmitted"){ k=['r','resubmitted'];
+        t = e.previous + " \u2192 " + e.current; s = e.note; }
+      else if (e.kind === "inferred_cycle"){ k=['r','inferred'];
+        t = "submittedAt advanced to " + e.current; s = e.note; }
+      else if (e.kind === "timestamp_anomaly"){ k=['r','anomaly'];
+        t = e.previous + " \u2192 " + e.current; m = e.direction; s = e.note; }
+      else { k=['', e.kind]; t = e.kind; }
+      return '<div class="ev"><div class="ev-h"><span class="kd '+k[0]+'">'+esc(k[1])+'</span>'
+        + '<span class="at">'+String(ix).padStart(2,"0")+' · '+esc(e.observedAt)+'</span></div>'
+        + '<div class="t">'+esc(t)+'</div>'
+        + (m ? '<div class="m">'+esc(m)+'</div>' : '')
+        + (s ? '<div class="s">'+esc(s)+'</div>' : '')
+        + (e.raw ? '<details><summary>raw</summary><pre style="margin-top:.35rem">'
             + esc(JSON.stringify(e.raw,null,2))+'</pre></details>' : '')
         + '</div>';
     }).join("");
   }
 
-  /* findings */
   const L = lostFromLive(STATE), K = preserved(STATE), U = unrecoverable(STATE);
   $("nLost").textContent = L.length; $("nKept").textContent = K.length; $("nUnrec").textContent = U.length;
   const put = function(id, rows, fmt){
-    $(id).innerHTML = rows.length ? rows.map(fmt).join("") : '<li class="none">Nothing yet</li>'; };
+    $(id).innerHTML = rows.length ? rows.map(fmt).join("") : '<li class="nil">Nothing yet</li>'; };
   put("lost", L, function(x){ return '<li><b>'+esc(x.what)+'</b>'+esc(x.detail)
     +'<br><code>'+esc(x.where)+'</code></li>'; });
   put("kept", K, function(x){ return '<li><b>'+esc(x.what)+'</b>'+esc(x.detail)+'</li>'; });
   put("unrec", U, function(x){ return '<li><b>'+esc(x.what)+'</b>'+esc(x.detail)+'</li>'; });
 
-  /* queue */
   const rows = queue(STATE);
   $("queue").innerHTML = rows.length
-    ? '<table><thead><tr><th>Application</th><th>Status</th><th>Blocking</th><th>Waiting on</th>'
-      + '<th>Observed waiting</th><th>Cycles</th></tr></thead><tbody>'
+    ? '<table class="qt"><thead><tr><th>Application</th><th>Status</th><th>Blocking</th>'
+      + '<th>With</th><th>Observed wait</th><th>Cycles</th></tr></thead><tbody>'
       + rows.map(function(r){
-        return '<tr><td><b>'+esc(r.ref)+'</b><span class="sub">'+esc(r.name)+'</span></td>'
-          + '<td class="mono">'+esc(r.status)+'</td><td>'+esc(r.blocking)+'</td>'
-          + '<td>'+esc(r.who)+'</td>'
-          + '<td class="mono">'+esc(r.waited)+(r.approx?' <span class="chip">±1 interval</span>':'')+'</td>'
-          + '<td class="mono">'+r.observedCycles+' observed'
-          + (r.inferredMissed ? '<br><span class="chip warn">+'+r.inferredMissed+' inferred</span>':'')
+        return '<tr><td><b>'+esc(r.ref)+'</b><i>'+esc(r.name)+'</i></td>'
+          + '<td class="m">'+esc(r.status)+'</td><td>'+esc(r.blocking)+'</td><td>'+esc(r.who)+'</td>'
+          + '<td class="m">'+esc(r.waited)+(r.approx?' <span class="tagx">±1 poll</span>':'')+'</td>'
+          + '<td class="m">'+r.observedCycles
+          + (r.inferredMissed ? ' <span class="tagx w">+'+r.inferredMissed+' inferred</span>':'')
           + '</td></tr>'; }).join("") + '</tbody></table>'
-      + '<p class="foot-note">Waiting time is measured between observations, so it is accurate to '
-      + 'within one polling interval. It is not the elapsed time since the transition occurred. '
-      + 'Only REJECTED is final: the documentation states APPROVED can be moved back to '
-      + 'CHANGES_REQUESTED by Outpost.</p>'
-    : '<p class="tl-empty">Nothing recorded.</p>';
+      + '<p class="fn">Wait is measured between observations, so it is accurate to within one '
+      + 'polling interval and is not elapsed time since the transition. Only REJECTED is final: '
+      + 'the documentation states APPROVED can be moved back to CHANGES_REQUESTED.</p>'
+    : '<p class="empty">Not yet run.</p>';
 }
 
 function note(kind, text){ $("msg").innerHTML = '<div class="msg '+kind+'">'+esc(text)+'</div>'; }
@@ -1339,60 +1335,50 @@ function step(){
 
 $("step").addEventListener("click", step);
 $("all").addEventListener("click", function(){
-  while (cursor < SCENARIOS[scenarioKey].steps.length) step();
-});
+  while (cursor < SCENARIOS[scenarioKey].steps.length) step(); });
 $("scn").addEventListener("change", function(e){
   scenarioKey = e.target.value; STATE = emptyState(); cursor = 0; save(); render();
-  note("ok", "Switched sequence. Recorder reset.");
-});
+  note("ok", "Sequence switched. Recorder reset."); });
 $("reset").addEventListener("click", function(){
   if (!confirm("Clear all recorded observations from this browser?")) return;
   STATE = emptyState(); cursor = 0;
   try { localStorage.removeItem(KEY); } catch(e){}
-  render(); note("ok", "Recorder cleared. Stored observations removed from this browser.");
-});
+  render(); note("ok", "Cleared. Stored observations removed from this browser."); });
 $("fill").addEventListener("click", function(){
-  const src = STATE.lastResponse || SCENARIOS[scenarioKey].steps[0].r;
-  $("paste").value = JSON.stringify(src, null, 2);
-  note("ok", "Filled. Edit it, then record it.");
-});
+  $("paste").value = JSON.stringify(STATE.lastResponse || SCENARIOS[scenarioKey].steps[0].r, null, 2);
+  note("ok", "Filled. Edit, then record."); });
 $("feed").addEventListener("click", function(){
   const txt = $("paste").value.trim();
   if (!txt){ note("bad", "Nothing to record."); return; }
   let parsed;
   try { parsed = JSON.parse(txt); }
-  catch(e){ note("bad", "Not valid JSON: " + e.message + " — state unchanged."); return; }
+  catch(e){ note("bad", "Not valid JSON: " + e.message + " \u2014 state unchanged."); return; }
   const r = record(STATE, parsed, new Date().toISOString());
-  if (!r.accepted){ note("bad", "Rejected: " + r.errors.join(" ") + " — state unchanged."); render(); return; }
+  if (!r.accepted){ note("bad", "Rejected: " + r.errors.join(" ") + " \u2014 state unchanged."); render(); return; }
   STATE = r.state; save(); render();
-  const identical = r.added[0] && r.added[0].identical;
-  note(identical ? "warn" : "ok", identical
-    ? "Recorded as a duplicate observation. No state event written."
-    : "Recorded. Events: " + r.added.map(function(e){ return e.kind; }).join(", "));
-});
+  const dup = r.added[0] && r.added[0].identical;
+  note("ok", dup ? "Recorded as a duplicate observation. No state event written."
+                 : "Recorded: " + r.added.map(function(e){ return e.kind; }).join(", ")); });
 $("export").addEventListener("click", function(){
   const payload = { exportedAt: new Date().toISOString(),
-    source: "Observation recorder — synthetic data, not from Outpost",
+    source: "Observation recorder \u2014 synthetic data, not from Outpost",
     observationCount: STATE.observationCount, events: STATE.events, comments: STATE.comments,
     submittedAtSeen: STATE.submittedAtSeen, reviewMessagesSeen: STATE.reviewMessagesSeen };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "observation-event-log.json";
-  a.click(); URL.revokeObjectURL(a.href);
-});
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" }));
+  a.download = "observation-event-log.json"; a.click(); URL.revokeObjectURL(a.href); });
 $("runtests").addEventListener("click", function(){
   const out = runTests();
   $("testout").innerHTML =
-    '<p style="font-family:var(--mono);font-size:.84rem;margin:0 0 .8rem;font-weight:500;color:'
-    + (out.passed === out.total ? 'var(--kept)' : 'var(--lost)') + '">'
-    + out.passed + " of " + out.total + " assertions passed</p>"
-    + '<div style="font-size:.82rem">' + out.results.map(function(r){
-        return '<div style="padding:.3rem 0;border-top:1px solid var(--line);color:'
-          + (r.pass ? 'var(--muted)' : 'var(--lost)') + '">'
-          + (r.pass ? "PASS" : "FAIL") + "&nbsp;&nbsp;" + esc(r.name)
-          + (r.error ? ' <span style="color:var(--lost)">' + esc(r.error) + '</span>' : '')
-          + '</div>'; }).join("") + '</div>';
-});
+    '<p class="mono" style="font-size:.8rem;margin:0 0 .7rem;font-weight:500;color:'
+    + (out.passed === out.total ? 'var(--ink)' : 'var(--sig)') + '">'
+    + out.passed + " / " + out.total + " passed</p>"
+    + '<div style="font-size:.78rem">' + out.results.map(function(r){
+        return '<div style="padding:.26rem 0;border-top:1px solid var(--hair);color:'
+          + (r.pass ? 'var(--dim)' : 'var(--sig)') + '"><span class="mono" style="font-size:.66rem">'
+          + (r.pass ? "PASS" : "FAIL") + '</span>&nbsp;&nbsp;' + esc(r.name)
+          + (r.error ? ' <span style="color:var(--sig)">' + esc(r.error) + '</span>' : '')
+          + '</div>'; }).join("") + '</div>'; });
 
 load();
 render();

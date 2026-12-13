@@ -48,12 +48,12 @@ URL.
 | Control | Does |
 |---|---|
 | **Sequence** | Picks one of four synthetic polling scenarios |
-| **Observe next** | Feeds the next response to the recorder |
-| **Run all** | Plays the sequence to completion |
+| **Step** | Feeds the next response to the recorder |
+| **Run sequence** | Plays the sequence to completion |
 | **Reset** | Clears recorded observations from this browser |
-| **Import** | Paste your own response and watch the recorder handle it |
-| **Export event log** | Downloads the recorded events as JSON |
-| **Recorder test suite** | Runs 56 assertions in the page |
+| **Feed it your own response** | Paste a response and watch the recorder handle it |
+| **Export as JSON** | Downloads the recorded events as JSON |
+| **Test suite** | Runs 56 assertions in the page |
 
 ### The four scenarios
 
