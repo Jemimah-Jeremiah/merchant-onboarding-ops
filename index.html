@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Observation recorder — Outpost partner onboarding API</title>
+<meta name="description" content="An independent technical investigation into what a partner can and cannot reconstruct from Outpost's documented onboarding API. Synthetic data, local test logic, no connection to Outpost.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root{
+  --bg:#FBFBFA; --panel:#FFFFFF; --ink:#16181A; --soft:#5A5F66; --faint:#8C9198;
+  --line:#E2E4E7; --line-hard:#16181A;
+  --live:#8C6B1F; --kept:#1F5C3D; --gone:#9B2C2C; --sys:#2B4A66;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--sys);outline-offset:2px}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(12px,3vw,28px)}
+
+/* header */
+.top{border-bottom:1px solid var(--line-hard);padding:14px 0 12px;margin-bottom:18px}
+.top h1{font-size:16px;font-weight:600;margin:0 0 3px;letter-spacing:-.01em}
+.top p{margin:0;font-size:12.5px;color:var(--soft);max-width:92ch}
+.flag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+  color:var(--gone);border:1px solid var(--gone);padding:2px 7px;border-radius:2px;margin-top:9px}
+.flag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--gone)}
+.top .by{margin:8px 0 0;font-size:12px;color:var(--soft)}
+.top .by b{color:var(--ink);font-weight:600}
+.top .by a{color:var(--sys);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:1px}
+.top .by a:hover{color:var(--ink)}
+.caution{font-size:12px;color:var(--gone);border:1px solid var(--gone);background:var(--bg);
+  padding:7px 9px;margin:0 0 9px;border-radius:2px;line-height:1.45}
+.caution b{font-weight:600}
+
+/* controls */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:11px 12px;
+  background:var(--panel);border:1px solid var(--line);margin-bottom:16px}
+.bar .lbl{font-family:var(--mono);font-size:11px;color:var(--faint);margin-right:2px}
+.btn{background:var(--panel);color:var(--ink);border:1px solid var(--line-hard);
+  padding:6px 12px;font-size:13px;border-radius:2px}
+.btn:hover:not(:disabled){background:var(--ink);color:var(--panel)}
+.btn:disabled{border-color:var(--line);color:var(--faint);cursor:default}
+.btn.go{background:var(--ink);color:var(--panel)}
+.btn.go:hover:not(:disabled){background:var(--sys);border-color:var(--sys)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn.warn{border-color:var(--gone);color:var(--gone)}
+.btn.warn:hover{background:var(--gone);color:#fff}
+select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line-hard);
+  background:var(--panel);border-radius:2px;color:var(--ink)}
+.pos{font-family:var(--mono);font-size:12px;color:var(--soft);margin-left:auto}
+
+/* panels */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.panel>h2{font-size:12px;font-weight:600;margin:0;padding:9px 12px;border-bottom:1px solid var(--line);
+  display:flex;align-items:baseline;gap:8px;letter-spacing:.01em}
+.panel>h2 .sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);font-weight:400;margin-left:auto}
+.panel.live>h2{border-bottom-color:var(--live);box-shadow:inset 0 -2px 0 var(--live)}
+.panel.kept>h2{border-bottom-color:var(--kept);box-shadow:inset 0 -2px 0 var(--kept)}
+.body{padding:12px;overflow:auto;max-height:430px}
+.body.tall{max-height:none}
+
+pre{font-family:var(--mono);font-size:11.5px;line-height:1.55;margin:0;white-space:pre-wrap;
+  word-break:break-word;color:var(--ink)}
+
+/* record rows */
+.rec{border-bottom:1px solid var(--line);padding:9px 0}
+.rec:last-child{border-bottom:0}
+.rec-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:2px;border:1px solid}
+.tag.t-obs{color:var(--sys);border-color:#2B4A6640}
+.tag.t-trn{color:var(--ink);border-color:var(--ink)}
+.tag.t-cmt{color:var(--kept);border-color:#1F5C3D40}
+.tag.t-gone{color:var(--gone);border-color:#9B2C2C40}
+.tag.t-inf{color:var(--live);border-color:#8C6B1F40}
+.rec .when{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:auto}
+.rec .txt{font-size:13px;margin-top:4px;color:var(--ink)}
+.rec .meta{font-family:var(--mono);font-size:10.5px;color:var(--soft);margin-top:3px}
+.rec .q{font-size:12px;color:var(--live);margin-top:3px;font-style:italic}
+
+/* three-category */
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+@media (max-width:900px){.cats{grid-template-columns:1fr}}
+.cat h3{font-size:12px;font-weight:600;margin:0 0 2px;padding-bottom:6px;border-bottom:2px solid}
+.cat.c1 h3{color:var(--gone);border-color:var(--gone)}
+.cat.c2 h3{color:var(--kept);border-color:var(--kept)}
+.cat.c3 h3{color:var(--live);border-color:var(--live)}
+.cat .note{font-size:11.5px;color:var(--faint);margin:6px 0 9px}
+.cat ul{list-style:none;margin:0;padding:0;font-size:12.5px}
+.cat li{padding:5px 0 5px 13px;position:relative;border-bottom:1px solid var(--line);color:var(--soft)}
+.cat li:last-child{border-bottom:0}
+.cat li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:1px;background:currentColor;opacity:.5}
+.cat li b{color:var(--ink);font-weight:500}
+.cat li code{font-family:var(--mono);font-size:11px}
+.empty{font-size:12px;color:var(--faint);font-style:italic;padding:7px 0}
+
+/* queue */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--faint);
+  padding:0 8px 6px 0;border-bottom:1px solid var(--line-hard);white-space:nowrap}
+td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+.pill{font-family:var(--mono);font-size:10px;padding:1px 6px;border:1px solid var(--line);border-radius:2px;color:var(--soft)}
+.who{font-size:12px}
+
+/* import */
+textarea{width:100%;font-family:var(--mono);font-size:11.5px;line-height:1.5;padding:9px;
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:2px;
+  min-height:120px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--sys)}
+.msg{font-family:var(--mono);font-size:11.5px;margin-top:8px;padding:7px 9px;border-left:2px solid;background:var(--bg)}
+.msg.ok{border-color:var(--kept);color:var(--kept)}
+.msg.bad{border-color:var(--gone);color:var(--gone)}
+.msg.warn{border-color:var(--live);color:var(--live)}
+
+details{border-top:1px solid var(--line);padding:9px 0}
+details summary{cursor:pointer;font-size:12.5px;font-weight:500;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+ ";font-family:var(--mono);color:var(--sys)}
+details[open] summary::before{content:"− "}
+details .in{padding-top:9px}
+
+.foot{border-top:1px solid var(--line-hard);margin-top:22px;padding:14px 0 30px;
+  font-size:11.5px;color:var(--faint);max-width:92ch}
+.foot p{margin:0 0 5px}
+.foot a{color:var(--soft)}
+
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#121415;--panel:#191C1E;--ink:#E8EAEC;--soft:#A0A6AD;
+    --faint:#71777E;--line:#2A2E31;--line-hard:#E8EAEC;--live:#D4A849;--kept:#6BB58C;
+    --gone:#E07A7A;--sys:#8AB4D8}
+}
+:root[data-theme="dark"]{--bg:#121415;--panel:#191C1E;--ink:#E8EAEC;--soft:#A0A6AD;
+  --faint:#71777E;--line:#2A2E31;--line-hard:#E8EAEC;--live:#D4A849;--kept:#6BB58C;
+  --gone:#E07A7A;--sys:#8AB4D8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Observation recorder — Outpost partner onboarding API</h1>
+  <p>An independent technical investigation into what a partner can and cannot reconstruct from the
+     documented onboarding API. Step through a synthetic polling sequence and watch the live response
+     lose information the recorder keeps.</p>
+  <span class="flag">Synthetic data · local logic · no connection to Outpost</span>
+  <p class="by">By <b>Jemimah Jeremiah</b> ·
+    <a href="https://jemimah-jeremiah.netlify.app">jemimah-jeremiah.netlify.app</a> ·
+    <a href="RESEARCH.md">Research findings</a> ·
+    <a href="PRODUCT.md">Product rationale</a> ·
+    <a href="TESTS.md">Test results</a></p>
+</header>
+
+<div class="bar">
+  <span class="lbl">SEQUENCE</span>
+  <select id="scn"></select>
+  <button class="btn go" id="step">Observe next</button>
+  <button class="btn" id="all">Run all</button>
+  <button class="btn warn" id="reset">Reset</button>
+  <span class="pos" id="pos"></span>
+</div>
+
+<div class="grid">
+  <section class="panel live">
+    <h2>Latest API response <span class="sub">all a partner holds without a recorder</span></h2>
+    <div class="body"><pre id="livejson">No observation yet.</pre></div>
+  </section>
+  <section class="panel kept">
+    <h2>Recorded observations <span class="sub" id="evcount"></span></h2>
+    <div class="body" id="log"><p class="empty">Nothing recorded.</p></div>
+  </section>
+</div>
+
+<div class="cats">
+  <div class="cat c1">
+    <h3>Lost from the live response</h3>
+    <p class="note">Present in an earlier response, absent from the latest one.</p>
+    <ul id="lost"><li class="empty">—</li></ul>
+  </div>
+  <div class="cat c2">
+    <h3>Preserved by the recorder</h3>
+    <p class="note">Captured when seen, retained after it disappeared.</p>
+    <ul id="kept"><li class="empty">—</li></ul>
+  </div>
+  <div class="cat c3">
+    <h3>Not reliably recoverable</h3>
+    <p class="note">Neither the API nor polling can establish these.</p>
+    <ul id="unrec"><li class="empty">—</li></ul>
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:16px">
+  <h2>Exception queue <span class="sub">derived from recorded observations only</span></h2>
+  <div class="body tall" id="queue"><p class="empty">Nothing recorded.</p></div>
+</section>
+
+<section class="panel" style="margin-bottom:16px">
+  <h2>Import your own response</h2>
+  <div class="body tall">
+    <p class="caution"><b>Synthetic data only.</b> Do not paste real merchant details,
+      live API responses, customer information or anything taken from a production
+      system. Whatever you paste is stored in this browser's localStorage. This is a
+      demonstration, not a system cleared to hold anyone's data.</p>
+    <p style="font-size:12.5px;color:var(--soft);margin:0 0 9px">
+      Paste a response shaped like the documented schema and feed it to the recorder.
+      Try a duplicate, a missing field, a changed comment message, malformed JSON, a
+      different <code>applicationId</code>, or a <code>submittedAt</code> that moves
+      backwards.</p>
+    <textarea id="paste" spellcheck="false" placeholder='{"applicationId":"...","status":"CHANGES_REQUESTED","comments":[...]}'></textarea>
+    <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+      <button class="btn sm go" id="feed">Record this response</button>
+      <button class="btn sm" id="fill">Fill with last response</button>
+      <button class="btn sm" id="export">Export event log</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+</section>
+
+<details>
+  <summary>Recorder test suite</summary>
+  <div class="in">
+    <button class="btn sm" id="runtests">Run tests</button>
+    <div id="testout" style="margin-top:10px"></div>
+  </div>
+</details>
+
+<details>
+  <summary>How the recorder decides what to write</summary>
+  <div class="in" style="font-size:12.5px;color:var(--soft);max-width:80ch">
+    <p style="margin:0 0 7px">Each response is validated, then compared against the last one recorded.</p>
+    <p style="margin:0 0 7px"><b>Identical response</b> increments an observation count and writes no state event.
+    <b>Changed status</b> writes a transition, timestamped when it was <i>seen</i>.
+    <b>New comment ids</b> are captured and kept permanently.
+    <b>Comments that vanish</b> are marked closed-as-observed, never deleted.
+    <b>A changed message on an existing id</b> is stored as a revision alongside the original.</p>
+    <p style="margin:0 0 7px"><b>A changed <code>submittedAt</code></b> proves a resubmission occurred. If no
+    <code>CHANGES_REQUESTED</code> was observed in between, the recorder infers a review cycle it never saw and
+    says so rather than hiding it.</p>
+    <p style="margin:0"><b>Malformed or unparseable</b> responses are rejected without touching stored state.</p>
+  </div>
+</details>
+
+<footer class="foot">
+  <p><b>What this is.</b> A proof of concept supporting an independent investigation. It demonstrates a
+     documented property of the API: information visible at one moment cannot be read back later.</p>
+  <p><b>What this is not.</b> Not an Outpost product, not affiliated with or endorsed by Outpost, and not
+     connected to any Outpost system. Every response is synthetic. No credentials are held.</p>
+  <p><b>Honest about its own limits.</b> Polling records what was observed. Transitions that begin and end
+     between observations leave no trace. Timestamps are observation times, not event times.</p>
+  <p><b>Built by Jemimah Jeremiah</b>, December 2026 ·
+     <a href="https://jemimah-jeremiah.netlify.app">jemimah-jeremiah.netlify.app</a><br>
+     Findings in <a href="RESEARCH.md">RESEARCH.md</a>, reasoning in
+     <a href="PRODUCT.md">PRODUCT.md</a>, executed results in
+     <a href="TESTS.md">TESTS.md</a>.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ══════════════════════════════════════════════════════════════
+   SYNTHETIC FIXTURES — shaped to the documented response schema.
+   Documented behaviour: fields holding their default are omitted
+   rather than returned as null, so a missing key means "not set".
+   ══════════════════════════════════════════════════════════════ */
+const APP = "3f8c1e07-5a44-4b91-9d2e-77a0c6b41e58";
+const MER = "9b1f4c8e-6d2a-4f7b-8e3c-1a5d0f2b7c94";
+
+function base(extra){
+  return Object.assign({
+    applicationId: APP, merchantId: MER, mode: "API",
+    partnerId: "3d7c2e19-84af-4c0b-9f61-5b8e2a7d1c03",
+    partnerMerchantReference: "psp-merchant-4821",
+    productCode: "tor",
+    company: { legalName: "Northwind Digital Ltd", jurisdiction: "GB" },
+    selectedRegions: ["5f4e3d2c-1b0a-4c9d-8e7f-6a5b4c3d2e1f"],
+    businessDescription: "Subscription meal kits sold to consumers in the EU",
+    storeUrls: ["https://shop.example.com"],
+    legalRepresentative: { fullName: "Jane Doe", email: "jane.doe@northwind.example", role: "Managing Director" },
+    comments: [],
+    editableSections: ["businessModel","productSelection","contacts","company"]
+  }, extra);
+}
+const C1 = { id:"7c1d4a92-3e08-4f51-b6a2-0d9e5c83f174",
+  target:{sectionKey:"businessModel", fieldKey:"businessDescription"},
+  message:"Describe what the merchant sells, not just the industry.", createdAt:"2026-07-22T14:03:07.442Z" };
+const C2 = { id:"b48f0c37-92a1-4d6e-8f05-2c7a1e94b306",
+  target:{sectionKey:"businessModel"},
+  message:"The store URL returns a holding page.", createdAt:"2026-07-22T14:03:07.442Z" };
+const C3 = { id:"e91a5b64-7d20-4c38-a4f7-1b60d2e85c49",
+  target:{sectionKey:"company", fieldKey:"company.taxId"},
+  message:"The tax ID does not match the registration number provided.", createdAt:"2026-07-24T10:41:55.009Z" };
+
+const SCENARIOS = {
+  three_cycles: {
+    label: "Three review cycles (full loss)",
+    note: "An application reviewed three times. Watch comments and submittedAt vanish.",
+    steps: [
+      { at:"2026-07-21T09:05:00Z", r: base({ status:"DRAFT",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-21T09:02:11.004Z" } }) },
+      { at:"2026-07-21T09:20:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-21T09:14:52.118Z",
+                  submittedAt:"2026-07-21T09:14:52.118Z" } }) },
+      { at:"2026-07-22T14:10:00Z", r: base({ status:"CHANGES_REQUESTED", comments:[C1,C2],
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-22T14:03:07.442Z",
+                  submittedAt:"2026-07-21T09:14:52.118Z", reviewedAt:"2026-07-22T14:03:07.442Z",
+                  reviewMessage:"We need a little more detail before we can approve this." } }) },
+      { at:"2026-07-23T11:30:00Z", r: base({ status:"IN_REVIEW",
+          businessDescription:"Weekly recipe boxes with pre-portioned ingredients, sold on subscription to consumers in Germany, France and the Netherlands.",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-23T11:22:40.771Z",
+                  submittedAt:"2026-07-23T11:22:40.771Z", reviewedAt:"2026-07-22T14:03:07.442Z",
+                  reviewMessage:"We need a little more detail before we can approve this." } }) },
+      { at:"2026-07-24T10:55:00Z", r: base({ status:"CHANGES_REQUESTED", comments:[C3],
+          businessDescription:"Weekly recipe boxes with pre-portioned ingredients, sold on subscription to consumers in Germany, France and the Netherlands.",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-24T10:41:55.009Z",
+                  submittedAt:"2026-07-23T11:22:40.771Z", reviewedAt:"2026-07-24T10:41:55.009Z",
+                  reviewMessage:"One correction needed on the company details." } }) },
+      { at:"2026-07-25T09:15:00Z", r: base({ status:"IN_REVIEW",
+          businessDescription:"Weekly recipe boxes with pre-portioned ingredients, sold on subscription to consumers in Germany, France and the Netherlands.",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-25T09:04:18.330Z",
+                  submittedAt:"2026-07-25T09:04:18.330Z", reviewedAt:"2026-07-24T10:41:55.009Z",
+                  reviewMessage:"One correction needed on the company details." } }) },
+      { at:"2026-07-26T08:40:00Z", r: base({ status:"APPROVED",
+          businessDescription:"Weekly recipe boxes with pre-portioned ingredients, sold on subscription to consumers in Germany, France and the Netherlands.",
+          audit:{ createdAt:"2026-07-21T09:02:11.004Z", updatedAt:"2026-07-26T08:31:02.556Z",
+                  submittedAt:"2026-07-25T09:04:18.330Z", reviewedAt:"2026-07-26T08:31:02.556Z",
+                  reviewMessage:"Approved." } }) }
+    ]
+  },
+  missed_window: {
+    label: "A cycle that happened between polls",
+    note: "Polling is slow. A whole review round completes unseen. The recorder detects it but cannot recover it.",
+    steps: [
+      { at:"2026-08-01T09:00:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-08-01T08:40:00.000Z", updatedAt:"2026-08-01T08:55:00.000Z",
+                  submittedAt:"2026-08-01T08:55:00.000Z" } }) },
+      { at:"2026-08-04T09:00:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-08-01T08:40:00.000Z", updatedAt:"2026-08-03T16:20:00.000Z",
+                  submittedAt:"2026-08-03T16:20:00.000Z", reviewedAt:"2026-08-02T11:05:00.000Z",
+                  reviewMessage:"Store URL unreachable." } }) },
+      { at:"2026-08-05T09:00:00Z", r: base({ status:"APPROVED",
+          audit:{ createdAt:"2026-08-01T08:40:00.000Z", updatedAt:"2026-08-05T07:12:00.000Z",
+                  submittedAt:"2026-08-03T16:20:00.000Z", reviewedAt:"2026-08-05T07:12:00.000Z",
+                  reviewMessage:"Approved." } }) }
+    ]
+  },
+  duplicates: {
+    label: "Duplicate and unchanged responses",
+    note: "Polling returns the same thing repeatedly. The recorder counts observations without inventing events.",
+    steps: [
+      { at:"2026-09-01T09:00:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-09-01T08:00:00.000Z", updatedAt:"2026-09-01T08:30:00.000Z",
+                  submittedAt:"2026-09-01T08:30:00.000Z" } }) },
+      { at:"2026-09-01T09:05:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-09-01T08:00:00.000Z", updatedAt:"2026-09-01T08:30:00.000Z",
+                  submittedAt:"2026-09-01T08:30:00.000Z" } }) },
+      { at:"2026-09-01T09:10:00Z", r: base({ status:"IN_REVIEW",
+          audit:{ createdAt:"2026-09-01T08:00:00.000Z", updatedAt:"2026-09-01T08:30:00.000Z",
+                  submittedAt:"2026-09-01T08:30:00.000Z" } }) },
+      { at:"2026-09-01T09:40:00Z", r: base({ status:"CHANGES_REQUESTED", comments:[C1],
+          audit:{ createdAt:"2026-09-01T08:00:00.000Z", updatedAt:"2026-09-01T09:35:00.000Z",
+                  submittedAt:"2026-09-01T08:30:00.000Z", reviewedAt:"2026-09-01T09:35:00.000Z",
+                  reviewMessage:"One thing to fix." } }) }
+    ]
+  },
+  revised_comment: {
+    label: "A reviewer edits their comment",
+    note: "Same comment id, different message. The recorder keeps both.",
+    steps: [
+      { at:"2026-10-01T09:00:00Z", r: base({ status:"CHANGES_REQUESTED", comments:[C1],
+          audit:{ createdAt:"2026-10-01T08:00:00.000Z", updatedAt:"2026-10-01T08:50:00.000Z",
+                  submittedAt:"2026-10-01T08:10:00.000Z", reviewedAt:"2026-10-01T08:50:00.000Z",
+                  reviewMessage:"Needs detail." } }) },
+      { at:"2026-10-01T10:00:00Z", r: base({ status:"CHANGES_REQUESTED",
+          comments:[ Object.assign({}, C1, { message:"Describe the product, the customer and the regions. One line is not enough." }) ],
+          audit:{ createdAt:"2026-10-01T08:00:00.000Z", updatedAt:"2026-10-01T09:48:00.000Z",
+                  submittedAt:"2026-10-01T08:10:00.000Z", reviewedAt:"2026-10-01T09:48:00.000Z",
+                  reviewMessage:"Needs detail." } }) }
+    ]
+  }
+};
+
+/* ══════════════════════════════════════════════════════════════
+   RECORDER — pure logic. No DOM, no storage. Testable in isolation.
+   ══════════════════════════════════════════════════════════════ */
+/* Only REJECTED is described as final. The documentation states that APPROVED can
+   move back to CHANGES_REQUESTED if Outpost reopens the application, so APPROVED is a
+   successful outcome you can stop polling on, not a terminal state. */
+const FINAL = ["REJECTED"];
+const SUCCESS_OUTCOME = ["APPROVED","SIGNED_BY_MERCHANT","SIGNED_BY_OUTPOST"];
+const STATUSES = ["DRAFT","IN_REVIEW","CHANGES_REQUESTED","APPROVED","SIGNED_BY_MERCHANT","SIGNED_BY_OUTPOST","REJECTED"];
+
+function emptyState(){
+  /* lastResponse is whatever arrived most recently, kept for display and inspection.
+     trusted is the last response that was chronologically sound, and is the only
+     baseline used for timestamp inference. A stale or out-of-order response is
+     retained in the event log but must not become the baseline. */
+  return { applicationId:null, events:[], lastResponse:null, trusted:null,
+           lastObservedAt:null, observationCount:0, comments:{}, statusSeen:[],
+           submittedAtSeen:[], reviewMessagesSeen:[] };
+}
+
+/** Parse an ISO timestamp. Returns a Date, or null if absent or unparseable. */
+function ts(v){
+  if (typeof v !== "string" || !v) return null;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Validate a candidate response. Returns {ok, errors[]}. */
+function validate(raw){
+  const e = [];
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw))
+    return { ok:false, errors:["Response must be a JSON object."] };
+  if (typeof raw.applicationId !== "string" || !raw.applicationId)
+    e.push("applicationId missing or not a string.");
+  if (typeof raw.status !== "string" || !raw.status)
+    e.push("status missing or not a string.");
+  else if (STATUSES.indexOf(raw.status) === -1)
+    e.push("status '" + raw.status + "' is not one of the seven documented values.");
+  if ("comments" in raw && !Array.isArray(raw.comments))
+    e.push("comments present but not an array.");
+  if (Array.isArray(raw.comments))
+    raw.comments.forEach(function(c,i){
+      if (!c || typeof c !== "object") e.push("comments["+i+"] is not an object.");
+      else if (typeof c.id !== "string" || !c.id) e.push("comments["+i+"].id missing.");
+    });
+  if ("audit" in raw && (raw.audit === null || typeof raw.audit !== "object"))
+    e.push("audit present but not an object.");
+  return { ok: e.length === 0, errors: e };
+}
+
+/** Record one observation. Returns a NEW state; never mutates the input. */
+function record(state, raw, observedAt){
+  const v = validate(raw);
+  if (!v.ok) return { state: state, accepted:false, errors: v.errors, added:[] };
+
+  /* One application per recorder. Mixing two applications' responses would close one
+     set of comments against the other and read a different submittedAt as a
+     resubmission. Reject without touching state. */
+  if (state.applicationId !== null && raw.applicationId !== state.applicationId){
+    return { state: state, accepted:false, added:[], errors:[
+      "This recorder is scoped to application " + state.applicationId + ". The response "
+      + "is for " + raw.applicationId + ". Reset before recording a different application." ] };
+  }
+
+  const s = JSON.parse(JSON.stringify(state));
+  if (s.applicationId === null) s.applicationId = raw.applicationId;
+  const prev = s.lastResponse;
+  const audit = raw.audit || {};
+  const added = [];
+  let anomalous = false;
+  const push = function(ev){ ev.seq = s.events.length + added.length + 1; added.push(ev); };
+
+  s.observationCount += 1;
+  const identical = prev !== null && JSON.stringify(prev) === JSON.stringify(raw);
+
+  push({ kind:"observation", observedAt: observedAt, status: raw.status,
+         identical: identical, raw: raw,
+         note: identical ? "Response identical to the previous observation." : null });
+
+  if (!identical || prev === null){
+    /* status transition — observed, not confirmed */
+    if (prev === null){
+      push({ kind:"transition", observedAt: observedAt, from:null, to: raw.status,
+             note:"First observation. Any earlier state is unknown.",
+             confirmedBy: audit.updatedAt ? "audit.updatedAt "+audit.updatedAt : null });
+      s.statusSeen.push({ status: raw.status, observedAt: observedAt });
+    } else if (prev.status !== raw.status){
+      push({ kind:"transition", observedAt: observedAt, from: prev.status, to: raw.status,
+             note:"Observed between "+s.lastObservedAt+" and "+observedAt+". Exact moment unknown.",
+             confirmedBy: audit.updatedAt ? "audit.updatedAt "+audit.updatedAt : null });
+      s.statusSeen.push({ status: raw.status, observedAt: observedAt });
+    }
+
+    /* comments appearing */
+    const nowIds = [];
+    (raw.comments || []).forEach(function(c){
+      nowIds.push(c.id);
+      const held = s.comments[c.id];
+      if (!held){
+        s.comments[c.id] = { id:c.id, target:c.target || {}, message:c.message,
+          createdAt:c.createdAt, firstSeenAt: observedAt, lastSeenOpenAt: observedAt,
+          closedObservedAt:null, revisions:[] };
+        push({ kind:"comment_seen", observedAt: observedAt, commentId:c.id,
+               target:c.target || {}, message:c.message,
+               note:"Captured. This is the only durable copy." });
+      } else {
+        held.lastSeenOpenAt = observedAt;
+        held.closedObservedAt = null;
+        if (held.message !== c.message){
+          held.revisions.push({ message: held.message, replacedAt: observedAt });
+          push({ kind:"comment_revised", observedAt: observedAt, commentId:c.id,
+                 from: held.message, to: c.message,
+                 note:"Same id, different message. Both retained." });
+          held.message = c.message;
+        }
+      }
+    });
+
+    /* comments that have gone */
+    Object.keys(s.comments).forEach(function(id){
+      const held = s.comments[id];
+      if (nowIds.indexOf(id) === -1 && held.closedObservedAt === null){
+        held.closedObservedAt = observedAt;
+        push({ kind:"comment_gone", observedAt: observedAt, commentId:id,
+               target: held.target, message: held.message,
+               note:"No longer in the response. Retained here; unreadable from the API." });
+      }
+    });
+
+    /* resubmission, inferred only from a submittedAt that genuinely advances on the
+       trusted baseline. Comparing against the latest response instead would let a
+       stale response become the baseline, so a value already seen would read as new. */
+    const trusted = s.trusted;
+    const prevSub = trusted && trusted.audit ? trusted.audit.submittedAt : undefined;
+    if (audit.submittedAt && prevSub && audit.submittedAt !== prevSub){
+      const a = ts(prevSub), b = ts(audit.submittedAt);
+      if (a === null || b === null){
+        anomalous = true;
+        push({ kind:"timestamp_anomaly", observedAt: observedAt,
+               previous: prevSub, current: audit.submittedAt, direction:"unparseable",
+               note:"submittedAt changed but one of the two values is not a parseable timestamp. No resubmission is inferred, and this response does not become the baseline." });
+      } else if (b.getTime() > a.getTime()){
+        s.submittedAtSeen.push(audit.submittedAt);
+        const sawChanges = trusted.status === "CHANGES_REQUESTED";
+        push({ kind: sawChanges ? "resubmitted" : "inferred_cycle",
+               observedAt: observedAt, previous: prevSub, current: audit.submittedAt,
+               note: sawChanges
+                 ? "submittedAt advanced. The previous value would otherwise be unrecoverable."
+                 : "submittedAt advanced without CHANGES_REQUESTED being observed, so a review cycle completed between observations. What the reviewer said, or whether any comments were left at all, is unknown." });
+      } else {
+        anomalous = true;
+        push({ kind:"timestamp_anomaly", observedAt: observedAt,
+               previous: prevSub, current: audit.submittedAt, direction:"regressed",
+               note:"submittedAt moved backwards on the trusted baseline. That is not a resubmission. Likely an out-of-order or stale response; it is retained here but does not become the baseline for later comparisons." });
+      }
+    } else if (audit.submittedAt && !prevSub && prev !== null){
+      s.submittedAtSeen.push(audit.submittedAt);
+    } else if (audit.submittedAt && prev === null){
+      s.submittedAtSeen.push(audit.submittedAt);
+    }
+
+    /* review messages are overwritten in place */
+    if (audit.reviewMessage){
+      const known = s.reviewMessagesSeen.some(function(m){ return m.message === audit.reviewMessage; });
+      if (!known) s.reviewMessagesSeen.push({ message: audit.reviewMessage,
+        reviewedAt: audit.reviewedAt || null, observedAt: observedAt });
+    }
+  }
+
+  s.events = s.events.concat(added);
+  s.lastResponse = raw;                    /* latest received, for display */
+  if (!anomalous) s.trusted = raw;         /* baseline, only when sound */
+  s.lastObservedAt = observedAt;
+  return { state:s, accepted:true, errors:[], added:added, anomalous:anomalous };
+}
+
+/** What the latest response no longer carries that we once saw. */
+function lostFromLive(state){
+  const out = [];
+  const live = state.lastResponse;
+  if (!live) return out;
+  const liveIds = (live.comments || []).map(function(c){ return c.id; });
+
+  Object.keys(state.comments).forEach(function(id){
+    if (liveIds.indexOf(id) === -1){
+      const c = state.comments[id];
+      out.push({ what:"Reviewer comment", detail: c.message,
+        where: c.target.fieldKey || c.target.sectionKey || "unspecified" });
+    }
+  });
+  const liveSub = live.audit ? live.audit.submittedAt : null;
+  state.submittedAtSeen.forEach(function(ts){
+    if (ts !== liveSub) out.push({ what:"Submission timestamp", detail: ts, where:"audit.submittedAt, overwritten" });
+  });
+  const liveMsg = live.audit ? live.audit.reviewMessage : null;
+  state.reviewMessagesSeen.forEach(function(m){
+    if (m.message !== liveMsg) out.push({ what:"Review message", detail: m.message, where:"audit.reviewMessage, overwritten" });
+  });
+  const cycles = state.statusSeen.filter(function(s){ return s.status === "CHANGES_REQUESTED"; }).length;
+  if (cycles > 0) out.push({ what:"Review cycle count", detail: cycles + " observed round" + (cycles===1?"":"s"),
+    where:"no transition log exists" });
+  return out;
+}
+
+/** What we hold that the live response does not. */
+function preserved(state){
+  const out = [];
+  const n = Object.keys(state.comments).length;
+  if (n) out.push({ what:"Every comment seen", detail: n + " comment" + (n===1?"":"s") + " with target, message and when first seen" });
+  const rev = Object.keys(state.comments).filter(function(id){ return state.comments[id].revisions.length; }).length;
+  if (rev) out.push({ what:"Comment revisions", detail: rev + " comment" + (rev===1?"":"s") + " edited after first capture; both versions held" });
+  if (state.submittedAtSeen.length > 1) out.push({ what:"Submission history", detail: state.submittedAtSeen.length + " distinct submittedAt values" });
+  if (state.reviewMessagesSeen.length > 1) out.push({ what:"Review messages", detail: state.reviewMessagesSeen.length + " distinct messages across cycles" });
+  const t = state.events.filter(function(e){ return e.kind === "transition"; }).length;
+  if (t) out.push({ what:"Observed transitions", detail: t + " status change" + (t===1?"":"s") + ", each with an observation window" });
+  if (state.observationCount) out.push({ what:"Polling record", detail: state.observationCount + " observations, duplicates included" });
+  return out;
+}
+
+/** What neither source can establish. */
+function unrecoverable(state){
+  const out = [];
+  if (!state.lastResponse) return out;
+  out.push({ what:"Exact transition times",
+    detail:"Each transition is known only to a window between two observations." });
+  const inf = state.events.filter(function(e){ return e.kind === "inferred_cycle"; });
+  if (inf.length) out.push({ what:inf.length + " unseen review cycle" + (inf.length===1?"":"s"),
+    detail:"submittedAt advanced without CHANGES_REQUESTED being observed, so a cycle completed between polls. Whether a reviewer left any comments, and what they said, is unknown." });
+  out.push({ what:"Anything between observations",
+    detail:"A comment opened and closed inside one polling interval leaves no evidence at all." });
+  if (state.events.length && state.events[0].kind === "observation")
+    out.push({ what:"State before the first observation",
+      detail:"Recording began at " + state.events[0].observedAt + ". Earlier history is not available." });
+  return out;
+}
+
+/** Exception queue derived only from recorded observations. */
+function queue(state){
+  if (!state.lastResponse) return [];
+  const live = state.lastResponse;
+  const st = live.status;
+  const open = (live.comments || []).length;
+  let who, blocking;
+  if (st === "CHANGES_REQUESTED"){ who = "Partner / merchant";
+    blocking = open ? open + " open comment" + (open===1?"":"s") : "Changes requested, no comment visible"; }
+  else if (st === "IN_REVIEW"){ who = "Outpost"; blocking = "Awaiting review"; }
+  else if (st === "DRAFT"){ who = "Partner"; blocking = "Not yet submitted"; }
+  else if (st === "REJECTED"){ who = "Nobody"; blocking = "Final"; }
+  else if (SUCCESS_OUTCOME.indexOf(st) !== -1){ who = "Nobody";
+    blocking = st === "APPROVED" ? "Approved — can be reopened by Outpost" : "Through"; }
+  else { who = "Nobody"; blocking = "—"; }
+
+  let since = null;
+  for (let i = state.statusSeen.length - 1; i >= 0; i--){
+    if (state.statusSeen[i].status === st){ since = state.statusSeen[i].observedAt; break; }
+  }
+  let waited = "—", approx = false;
+  if (since && state.lastObservedAt){
+    const ms = new Date(state.lastObservedAt) - new Date(since);
+    const h = ms / 3600000;
+    waited = h < 1 ? Math.round(ms/60000) + "m" : (h < 48 ? h.toFixed(1) + "h" : (h/24).toFixed(1) + "d");
+    approx = true;
+  }
+  const cycles = state.statusSeen.filter(function(s){ return s.status === "CHANGES_REQUESTED"; }).length;
+  const missed = state.events.filter(function(e){ return e.kind === "inferred_cycle"; }).length;
+
+  return [{
+    ref: live.partnerMerchantReference || live.applicationId,
+    name: (live.company && live.company.legalName) || "—",
+    status: st, blocking: blocking, who: who,
+    waited: waited, approx: approx,
+    observedCycles: cycles, inferredMissed: missed,
+    final: FINAL.indexOf(st) !== -1,
+    successOutcome: SUCCESS_OUTCOME.indexOf(st) !== -1,
+    reopenable: st === "APPROVED"
+  }];
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TESTS — assertions against the recorder logic above.
+   ══════════════════════════════════════════════════════════════ */
+const TESTS = [
+  ["rejects a non-object", function(){
+    const r = record(emptyState(), "not json", "2026-01-01T00:00:00Z");
+    return !r.accepted && r.errors.length > 0;
+  }],
+  ["rejects a response with no applicationId", function(){
+    const r = record(emptyState(), { status:"DRAFT" }, "2026-01-01T00:00:00Z");
+    return !r.accepted && r.errors.join(" ").indexOf("applicationId") !== -1;
+  }],
+  ["rejects an undocumented status", function(){
+    const r = record(emptyState(), { applicationId:"a", status:"PENDING" }, "2026-01-01T00:00:00Z");
+    return !r.accepted && r.errors.join(" ").indexOf("seven documented") !== -1;
+  }],
+  ["rejects comments that are not an array", function(){
+    const r = record(emptyState(), { applicationId:"a", status:"DRAFT", comments:{} }, "2026-01-01T00:00:00Z");
+    return !r.accepted;
+  }],
+  ["a rejected response leaves state untouched", function(){
+    const s0 = emptyState();
+    const r = record(s0, { bad:true }, "2026-01-01T00:00:00Z");
+    return r.state === s0 && s0.events.length === 0 && s0.observationCount === 0;
+  }],
+  ["accepts a response missing optional fields", function(){
+    const r = record(emptyState(), { applicationId:"a", status:"DRAFT" }, "2026-01-01T00:00:00Z");
+    return r.accepted && r.errors.length === 0;
+  }],
+  ["record does not mutate the state passed in", function(){
+    const s0 = emptyState();
+    record(s0, base({status:"DRAFT"}), "2026-01-01T00:00:00Z");
+    return s0.events.length === 0 && s0.observationCount === 0;
+  }],
+  ["first observation writes a transition from null", function(){
+    const r = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z");
+    const t = r.added.filter(function(e){ return e.kind==="transition"; });
+    return t.length === 1 && t[0].from === null && t[0].to === "DRAFT";
+  }],
+  ["an identical response writes no transition", function(){
+    const resp = base({ status:"IN_REVIEW", audit:{ updatedAt:"x" } });
+    let s = record(emptyState(), resp, "2026-01-01T00:00:00Z").state;
+    const r2 = record(s, JSON.parse(JSON.stringify(resp)), "2026-01-01T00:05:00Z");
+    return r2.added.filter(function(e){ return e.kind==="transition"; }).length === 0;
+  }],
+  ["an identical response still counts as an observation", function(){
+    const resp = base({ status:"IN_REVIEW", audit:{ updatedAt:"x" } });
+    let s = record(emptyState(), resp, "2026-01-01T00:00:00Z").state;
+    s = record(s, JSON.parse(JSON.stringify(resp)), "2026-01-01T00:05:00Z").state;
+    return s.observationCount === 2;
+  }],
+  ["identical responses are marked identical", function(){
+    const resp = base({ status:"IN_REVIEW", audit:{ updatedAt:"x" } });
+    let s = record(emptyState(), resp, "2026-01-01T00:00:00Z").state;
+    const r2 = record(s, JSON.parse(JSON.stringify(resp)), "2026-01-01T00:05:00Z");
+    return r2.added[0].identical === true;
+  }],
+  ["a status change writes one transition", function(){
+    let s = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"t1"}}), "2026-01-01T01:00:00Z");
+    const t = r.added.filter(function(e){ return e.kind==="transition"; });
+    return t.length === 1 && t[0].from === "DRAFT" && t[0].to === "IN_REVIEW";
+  }],
+  ["a transition carries its observation window, not an event time", function(){
+    let s = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW"}), "2026-01-01T01:00:00Z");
+    const t = r.added.filter(function(e){ return e.kind==="transition"; })[0];
+    return t.note.indexOf("Exact moment unknown") !== -1 && t.observedAt === "2026-01-01T01:00:00Z";
+  }],
+  ["a new comment is captured", function(){
+    const r = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z");
+    return r.state.comments[C1.id] && r.state.comments[C1.id].message === C1.message;
+  }],
+  ["a comment that disappears is retained", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"t2"}}), "2026-01-02T00:00:00Z").state;
+    return !!s.comments[C1.id] && s.comments[C1.id].closedObservedAt === "2026-01-02T00:00:00Z";
+  }],
+  ["a disappearing comment emits comment_gone", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", comments:[]}), "2026-01-02T00:00:00Z");
+    return r.added.filter(function(e){ return e.kind==="comment_gone"; }).length === 1;
+  }],
+  ["an edited comment keeps both versions", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    const edited = Object.assign({}, C1, { message:"Rewritten." });
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[edited], audit:{updatedAt:"z"}}), "2026-01-01T02:00:00Z").state;
+    const c = s.comments[C1.id];
+    return c.message === "Rewritten." && c.revisions.length === 1 && c.revisions[0].message === C1.message;
+  }],
+  ["a reappearing comment is not duplicated", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[]}), "2026-01-02T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C1], audit:{updatedAt:"q"}}), "2026-01-03T00:00:00Z").state;
+    return Object.keys(s.comments).length === 1 && s.comments[C1.id].closedObservedAt === null;
+  }],
+  ["a changed submittedAt after CHANGES_REQUESTED is a resubmission", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1], audit:{submittedAt:"2026-02-01T10:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"2026-02-05T10:00:00Z"}}), "2026-01-02T00:00:00Z");
+    return r.added.filter(function(e){ return e.kind==="resubmitted"; }).length === 1;
+  }],
+  ["a changed submittedAt without an observed CHANGES_REQUESTED infers a missed cycle", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-02-01T10:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-02-05T10:00:00Z", reviewedAt:"2026-02-04T09:00:00Z"}}), "2026-01-04T00:00:00Z");
+    const inf = r.added.filter(function(e){ return e.kind==="inferred_cycle"; });
+    return inf.length === 1 && inf[0].note.indexOf("is unknown") !== -1;
+  }],
+  ["overwritten submittedAt values are all retained", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-02-01T10:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C1], audit:{submittedAt:"2026-02-01T10:00:00Z", reviewedAt:"2026-02-03T09:00:00Z"}}), "2026-01-02T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"2026-02-05T10:00:00Z"}}), "2026-01-03T00:00:00Z").state;
+    return s.submittedAtSeen.indexOf("2026-02-01T10:00:00Z") !== -1 && s.submittedAtSeen.indexOf("2026-02-05T10:00:00Z") !== -1;
+  }],
+  ["distinct review messages are all retained", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1], audit:{reviewMessage:"First note."}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C3], audit:{reviewMessage:"Second note."}}), "2026-01-02T00:00:00Z").state;
+    return s.reviewMessagesSeen.length === 2;
+  }],
+  ["a repeated review message is not stored twice", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1], audit:{reviewMessage:"Same."}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C3], audit:{reviewMessage:"Same."}}), "2026-01-02T00:00:00Z").state;
+    return s.reviewMessagesSeen.length === 1;
+  }],
+  ["lostFromLive reports a comment absent from the latest response", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"t2"}}), "2026-01-02T00:00:00Z").state;
+    return lostFromLive(s).some(function(x){ return x.what === "Reviewer comment"; });
+  }],
+  ["lostFromLive reports an overwritten submittedAt", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"t1"}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C1], audit:{submittedAt:"t1", reviewedAt:"r"}}), "2026-01-02T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"t2"}}), "2026-01-03T00:00:00Z").state;
+    return lostFromLive(s).some(function(x){ return x.what === "Submission timestamp" && x.detail === "t1"; });
+  }],
+  ["unrecoverable always names the transition-time limit", function(){
+    const s = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z").state;
+    return unrecoverable(s).some(function(x){ return x.what === "Exact transition times"; });
+  }],
+  ["unrecoverable names an inferred missed cycle", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-02-01T10:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-02-05T10:00:00Z"}}), "2026-01-04T00:00:00Z").state;
+    return unrecoverable(s).some(function(x){ return x.what.indexOf("unseen review cycle") !== -1; });
+  }],
+  ["queue attributes CHANGES_REQUESTED to the partner", function(){
+    const s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    return queue(s)[0].who === "Partner / merchant";
+  }],
+  ["queue attributes IN_REVIEW to Outpost", function(){
+    const s = record(emptyState(), base({status:"IN_REVIEW"}), "2026-01-01T00:00:00Z").state;
+    return queue(s)[0].who === "Outpost";
+  }],
+  ["queue marks waiting time as approximate", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW"}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", audit:{updatedAt:"x"}}), "2026-01-01T06:00:00Z").state;
+    return queue(s)[0].approx === true;
+  }],
+  ["queue counts observed review cycles", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", comments:[], audit:{submittedAt:"2026-02-05T10:00:00Z"}}), "2026-01-02T00:00:00Z").state;
+    s = record(s, base({status:"CHANGES_REQUESTED", comments:[C3], audit:{submittedAt:"2026-02-05T10:00:00Z", reviewedAt:"2026-02-03T09:00:00Z"}}), "2026-01-03T00:00:00Z").state;
+    return queue(s)[0].observedCycles === 2;
+  }],
+  ["queue recognises a successful outcome without calling it final", function(){
+    const s = record(emptyState(), base({status:"APPROVED"}), "2026-01-01T00:00:00Z").state;
+    return queue(s)[0].successOutcome === true && queue(s)[0].final === false;
+  }],
+  ["the full three-cycle sequence loses three comments from the live response", function(){
+    let s = emptyState();
+    SCENARIOS.three_cycles.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    return Object.keys(s.comments).length === 3 && (s.lastResponse.comments || []).length === 0;
+  }],
+  ["the full three-cycle sequence retains three submittedAt values", function(){
+    let s = emptyState();
+    SCENARIOS.three_cycles.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    const uniq = s.submittedAtSeen.filter(function(v,i,a){ return a.indexOf(v) === i; });
+    return uniq.length === 3;
+  }],
+  ["the missed-window sequence infers a cycle nobody saw", function(){
+    let s = emptyState();
+    SCENARIOS.missed_window.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    return s.events.filter(function(e){ return e.kind === "inferred_cycle"; }).length === 1;
+  }],
+  ["the missed-window sequence holds no comments, correctly", function(){
+    let s = emptyState();
+    SCENARIOS.missed_window.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    return Object.keys(s.comments).length === 0;
+  }],
+  ["the duplicates sequence records four observations but two transitions", function(){
+    let s = emptyState();
+    SCENARIOS.duplicates.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    return s.observationCount === 4 && s.events.filter(function(e){ return e.kind==="transition"; }).length === 2;
+  }],
+  ["the revised-comment sequence stores one comment with one revision", function(){
+    let s = emptyState();
+    SCENARIOS.revised_comment.steps.forEach(function(st){ s = record(s, st.r, st.at).state; });
+    return Object.keys(s.comments).length === 1 && s.comments[C1.id].revisions.length === 1;
+  }],
+
+  /* ── regressions: cross-application contamination ───────────────────────
+     Reported by adversarial testing. Importing application B after A merged
+     their histories, closed A's comments and emitted a false resubmission. */
+  ["REGRESSION: rejects a response for a different applicationId", function(){
+    const s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, Object.assign(base({status:"IN_REVIEW"}), {applicationId:"OTHER-APP"}), "2026-01-02T00:00:00Z");
+    return !r.accepted && r.errors.join(" ").indexOf("OTHER-APP") !== -1;
+  }],
+  ["REGRESSION: a cross-application import leaves state untouched", function(){
+    const s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    const before = JSON.stringify(s);
+    const r = record(s, Object.assign(base({status:"IN_REVIEW"}), {applicationId:"OTHER-APP"}), "2026-01-02T00:00:00Z");
+    return r.state === s && JSON.stringify(s) === before && r.added.length === 0;
+  }],
+  ["REGRESSION: a cross-application import does not close the first application's comments", function(){
+    let s = record(emptyState(), base({status:"CHANGES_REQUESTED", comments:[C1]}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, Object.assign(base({status:"IN_REVIEW", comments:[]}), {applicationId:"OTHER-APP"}), "2026-01-02T00:00:00Z");
+    return r.state.comments[C1.id].closedObservedAt === null;
+  }],
+  ["REGRESSION: a cross-application import emits no resubmission or inferred cycle", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-01-01T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, Object.assign(base({status:"IN_REVIEW", audit:{submittedAt:"2026-05-05T00:00:00Z"}}), {applicationId:"OTHER-APP"}), "2026-01-02T00:00:00Z");
+    return r.added.filter(function(e){ return e.kind==="resubmitted" || e.kind==="inferred_cycle"; }).length === 0;
+  }],
+  ["REGRESSION: the first observation scopes the recorder to its applicationId", function(){
+    const r = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z");
+    return r.state.applicationId === APP;
+  }],
+
+  /* ── regressions: submittedAt direction ──────────────────────────────────
+     The check compared values for inequality rather than chronology, so an
+     earlier timestamp produced a false inferred cycle. */
+  ["REGRESSION: a regressing submittedAt does not infer a review cycle", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-01T00:00:00Z"}}), "2026-01-02T00:00:00Z");
+    return r.added.filter(function(e){ return e.kind==="inferred_cycle" || e.kind==="resubmitted"; }).length === 0;
+  }],
+  ["REGRESSION: a regressing submittedAt is recorded as an anomaly", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-01T00:00:00Z"}}), "2026-01-02T00:00:00Z");
+    const a = r.added.filter(function(e){ return e.kind==="timestamp_anomaly"; });
+    return a.length === 1 && a[0].direction === "regressed";
+  }],
+  ["REGRESSION: a regressing submittedAt is not added to the retained list", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-01T00:00:00Z"}}), "2026-01-02T00:00:00Z").state;
+    return s.submittedAtSeen.indexOf("2026-03-01T00:00:00Z") === -1;
+  }],
+  ["REGRESSION: an unparseable submittedAt infers nothing", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"not-a-date"}}), "2026-01-02T00:00:00Z");
+    const a = r.added.filter(function(e){ return e.kind==="timestamp_anomaly"; });
+    return a.length === 1 && a[0].direction === "unparseable"
+      && r.added.filter(function(e){ return e.kind==="inferred_cycle"; }).length === 0;
+  }],
+  ["REGRESSION: an advancing submittedAt still infers a cycle", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-01T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-02T00:00:00Z");
+    return r.added.filter(function(e){ return e.kind==="inferred_cycle"; }).length === 1;
+  }],
+
+  /* ── corrections to claims the recorder was making ──────────────────── */
+  ["CORRECTION: APPROVED is not treated as final", function(){
+    const s = record(emptyState(), base({status:"APPROVED"}), "2026-01-01T00:00:00Z").state;
+    const q = queue(s)[0];
+    return q.final === false && q.successOutcome === true && q.reopenable === true;
+  }],
+  ["CORRECTION: REJECTED is final", function(){
+    const s = record(emptyState(), base({status:"REJECTED"}), "2026-01-01T00:00:00Z").state;
+    return queue(s)[0].final === true;
+  }],
+  /* ── regression: a stale response must not become the trusted baseline ──
+     Reported by adversarial testing. Feeding 10:00, 09:00, 10:00 produced a
+     correct anomaly on the second, then a false inferred cycle on the third,
+     because the stale 09:00 response had become the comparison baseline. */
+  ["REGRESSION: 10:00 then 09:00 then 10:00 yields one anomaly and no inferred cycle", function(){
+    const A = "2026-04-02T10:00:00Z", B = "2026-04-02T09:00:00Z";
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:A}}), "2026-04-02T10:05:00Z").state;
+    const r2 = record(s, base({status:"IN_REVIEW", audit:{submittedAt:B}}), "2026-04-02T10:10:00Z");
+    s = r2.state;
+    const r3 = record(s, base({status:"IN_REVIEW", audit:{submittedAt:A}}), "2026-04-02T10:15:00Z");
+    const anomalies = r2.added.concat(r3.added).filter(function(e){ return e.kind==="timestamp_anomaly"; });
+    const cycles = r2.added.concat(r3.added).filter(function(e){ return e.kind==="inferred_cycle" || e.kind==="resubmitted"; });
+    return anomalies.length === 1 && cycles.length === 0;
+  }],
+  ["REGRESSION: an anomalous response does not become the trusted baseline", function(){
+    const A = "2026-04-02T10:00:00Z", B = "2026-04-02T09:00:00Z";
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:A}}), "2026-04-02T10:05:00Z").state;
+    const r2 = record(s, base({status:"IN_REVIEW", audit:{submittedAt:B}}), "2026-04-02T10:10:00Z");
+    return r2.anomalous === true
+      && r2.state.trusted.audit.submittedAt === A
+      && r2.state.lastResponse.audit.submittedAt === B;
+  }],
+  ["REGRESSION: a stale response is still retained in the event log", function(){
+    const A = "2026-04-02T10:00:00Z", B = "2026-04-02T09:00:00Z";
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:A}}), "2026-04-02T10:05:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", audit:{submittedAt:B}}), "2026-04-02T10:10:00Z").state;
+    const obs = s.events.filter(function(e){ return e.kind==="observation"; });
+    return obs.length === 2 && obs[1].raw.audit.submittedAt === B;
+  }],
+  ["REGRESSION: a genuine advance after an anomaly is still inferred", function(){
+    const A = "2026-04-02T10:00:00Z", B = "2026-04-02T09:00:00Z", C = "2026-04-02T11:00:00Z";
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:A}}), "2026-04-02T10:05:00Z").state;
+    s = record(s, base({status:"IN_REVIEW", audit:{submittedAt:B}}), "2026-04-02T10:10:00Z").state;
+    const r3 = record(s, base({status:"IN_REVIEW", audit:{submittedAt:C}}), "2026-04-02T11:30:00Z");
+    return r3.added.filter(function(e){ return e.kind==="inferred_cycle"; }).length === 1;
+  }],
+  ["REGRESSION: the trusted baseline is set on the first observation", function(){
+    const r = record(emptyState(), base({status:"DRAFT"}), "2026-01-01T00:00:00Z");
+    return r.state.trusted !== null && r.anomalous === false;
+  }],
+
+  ["CORRECTION: an inferred cycle does not assert that comments existed", function(){
+    let s = record(emptyState(), base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-01T00:00:00Z"}}), "2026-01-01T00:00:00Z").state;
+    const r = record(s, base({status:"IN_REVIEW", audit:{submittedAt:"2026-03-10T00:00:00Z"}}), "2026-01-02T00:00:00Z");
+    const n = r.added.filter(function(e){ return e.kind==="inferred_cycle"; })[0].note;
+    return n.indexOf("is unknown") !== -1 && n.indexOf("comments existed") === -1;
+  }]
+];
+
+function runTests(){
+  const results = TESTS.map(function(t){
+    let pass = false, err = null;
+    try { pass = t[1]() === true; } catch(e){ pass = false; err = String(e); }
+    return { name: t[0], pass: pass, error: err };
+  });
+  return { total: results.length,
+           passed: results.filter(function(r){ return r.pass; }).length,
+           results: results };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   UI
+   ══════════════════════════════════════════════════════════════ */
+const KEY = "outpost-observation-recorder-v1";
+let STATE = emptyState();
+let scenarioKey = "three_cycles";
+let cursor = 0;
+
+const $ = function(id){ return document.getElementById(id); };
+const esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){
+  return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); };
+
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify({ state:STATE, scenarioKey:scenarioKey, cursor:cursor })); }
+  catch(e){ /* storage unavailable; the page still works for this session */ }
+}
+function load(){
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (d && d.state){ STATE = d.state; scenarioKey = d.scenarioKey || "three_cycles"; cursor = d.cursor || 0; return true; }
+  } catch(e){}
+  return false;
+}
+
+$("scn").innerHTML = Object.keys(SCENARIOS).map(function(k){
+  return '<option value="'+k+'">'+esc(SCENARIOS[k].label)+'</option>'; }).join("");
+
+function render(){
+  const sc = SCENARIOS[scenarioKey];
+  $("scn").value = scenarioKey;
+  $("pos").textContent = "observation " + cursor + " of " + sc.steps.length;
+  $("step").disabled = cursor >= sc.steps.length;
+  $("all").disabled = cursor >= sc.steps.length;
+  $("step").textContent = cursor >= sc.steps.length ? "Sequence complete" : "Observe next";
+
+  $("livejson").textContent = STATE.lastResponse
+    ? JSON.stringify(STATE.lastResponse, null, 2)
+    : "No observation yet.\n\n" + sc.note;
+
+  $("evcount").textContent = STATE.events.length
+    ? STATE.events.length + " events · " + STATE.observationCount + " observations" : "";
+
+  /* event log */
+  const log = $("log");
+  if (!STATE.events.length){ log.innerHTML = '<p class="empty">Nothing recorded.</p>'; }
+  else {
+    log.innerHTML = STATE.events.slice().reverse().map(function(e,i){
+      const idx = STATE.events.length - i;
+      let tag, title, meta = "", q = "";
+      if (e.kind === "observation"){
+        tag = ['t-obs','observation'];
+        title = e.identical ? "Response unchanged" : "Response observed";
+        meta = "status " + e.status;
+      } else if (e.kind === "transition"){
+        tag = ['t-trn','transition'];
+        title = (e.from === null ? "(unknown)" : e.from) + " → " + e.to;
+        meta = e.confirmedBy ? "corroborated by " + e.confirmedBy : "no corroborating timestamp";
+        q = e.note;
+      } else if (e.kind === "comment_seen"){
+        tag = ['t-cmt','comment captured'];
+        title = e.message;
+        meta = (e.target.fieldKey || e.target.sectionKey || "unspecified");
+        q = e.note;
+      } else if (e.kind === "comment_revised"){
+        tag = ['t-cmt','comment revised'];
+        title = e.to;
+        meta = "was: " + e.from;
+        q = e.note;
+      } else if (e.kind === "comment_gone"){
+        tag = ['t-gone','no longer returned'];
+        title = e.message;
+        meta = (e.target.fieldKey || e.target.sectionKey || "unspecified");
+        q = e.note;
+      } else if (e.kind === "resubmitted"){
+        tag = ['t-trn','resubmitted'];
+        title = "submittedAt " + e.previous + " → " + e.current;
+        q = e.note;
+      } else if (e.kind === "inferred_cycle"){
+        tag = ['t-inf','inferred, not observed'];
+        title = "submittedAt advanced to " + e.current;
+        q = e.note;
+      } else if (e.kind === "timestamp_anomaly"){
+        tag = ['t-gone','anomaly, nothing inferred'];
+        title = "submittedAt " + e.previous + " → " + e.current;
+        meta = e.direction;
+        q = e.note;
+      } else { tag = ['t-obs', e.kind]; title = e.kind; }
+
+      return '<div class="rec"><div class="rec-h">'
+        + '<span class="tag '+tag[0]+'">'+esc(tag[1])+'</span>'
+        + '<span class="when">#'+idx+' · observed '+esc(e.observedAt)+'</span></div>'
+        + '<div class="txt">'+esc(title)+'</div>'
+        + (meta ? '<div class="meta">'+esc(meta)+'</div>' : '')
+        + (q ? '<div class="q">'+esc(q)+'</div>' : '')
+        + (e.raw ? '<details style="border:0;padding:4px 0 0"><summary style="font-size:11px">raw response</summary>'
+            + '<div class="in"><pre style="font-size:10.5px">'+esc(JSON.stringify(e.raw,null,2))+'</pre></div></details>' : '')
+        + '</div>';
+    }).join("");
+  }
+
+  /* three categories */
+  const fill = function(id, rows, fmt){
+    const el = $(id);
+    el.innerHTML = rows.length ? rows.map(fmt).join("") : '<li class="empty">—</li>';
+  };
+  fill("lost", lostFromLive(STATE), function(x){
+    return '<li><b>'+esc(x.what)+'</b> — '+esc(x.detail)+'<br><code>'+esc(x.where)+'</code></li>'; });
+  fill("kept", preserved(STATE), function(x){
+    return '<li><b>'+esc(x.what)+'</b> — '+esc(x.detail)+'</li>'; });
+  fill("unrec", unrecoverable(STATE), function(x){
+    return '<li><b>'+esc(x.what)+'</b> — '+esc(x.detail)+'</li>'; });
+
+  /* queue */
+  const rows = queue(STATE);
+  $("queue").innerHTML = rows.length
+    ? '<table><thead><tr><th>Reference</th><th>Status</th><th>Blocking</th><th>Waiting on</th>'
+      + '<th>Observed waiting</th><th>Cycles</th></tr></thead><tbody>'
+      + rows.map(function(r){
+        return '<tr><td><b>'+esc(r.ref)+'</b><br><span class="meta" style="font-size:11px;color:var(--faint)">'+esc(r.name)+'</span></td>'
+          + '<td class="n">'+esc(r.status)+'</td>'
+          + '<td>'+esc(r.blocking)+'</td>'
+          + '<td class="who">'+esc(r.who)+'</td>'
+          + '<td class="n">'+esc(r.waited)+(r.approx?' <span class="pill">±1 interval</span>':'')+'</td>'
+          + '<td class="n">'+r.observedCycles+' observed'
+          + (r.inferredMissed ? '<br><span class="pill" style="color:var(--live);border-color:var(--live)">+'+r.inferredMissed+' inferred</span>' : '')
+          + '</td></tr>'; }).join("")
+      + '</tbody></table>'
+      + '<p style="font-size:11.5px;color:var(--faint);margin:10px 0 0">Waiting time is measured between observations, '
+      + 'so it is accurate to within one polling interval. It is not the elapsed time since the transition occurred. '
+      + 'Only REJECTED is final: the documentation states APPROVED can be moved back to CHANGES_REQUESTED by Outpost.</p>'
+    : '<p class="empty">Nothing recorded.</p>';
+}
+
+function note(kind, text){
+  $("msg").innerHTML = '<div class="msg '+kind+'">'+esc(text)+'</div>';
+}
+
+function step(){
+  const sc = SCENARIOS[scenarioKey];
+  if (cursor >= sc.steps.length) return;
+  const s = sc.steps[cursor];
+  const r = record(STATE, s.r, s.at);
+  if (r.accepted){ STATE = r.state; cursor++; }
+  save(); render();
+}
+
+$("step").addEventListener("click", step);
+$("all").addEventListener("click", function(){
+  while (cursor < SCENARIOS[scenarioKey].steps.length) step();
+});
+$("scn").addEventListener("change", function(e){
+  scenarioKey = e.target.value; STATE = emptyState(); cursor = 0; save(); render();
+  note("ok", "Switched sequence. Recorder reset.");
+});
+$("reset").addEventListener("click", function(){
+  if (!confirm("Clear all recorded observations from this browser?")) return;
+  STATE = emptyState(); cursor = 0;
+  try { localStorage.removeItem(KEY); } catch(e){}
+  render(); note("ok", "Recorder cleared. Stored observations removed from this browser.");
+});
+$("fill").addEventListener("click", function(){
+  const sc = SCENARIOS[scenarioKey];
+  const src = STATE.lastResponse || sc.steps[0].r;
+  $("paste").value = JSON.stringify(src, null, 2);
+  note("ok", "Filled. Edit it, then record it.");
+});
+$("feed").addEventListener("click", function(){
+  const txt = $("paste").value.trim();
+  if (!txt){ note("bad", "Nothing to record."); return; }
+  let parsed;
+  try { parsed = JSON.parse(txt); }
+  catch(e){ note("bad", "Not valid JSON: " + e.message + " — state unchanged."); return; }
+  const when = new Date().toISOString();
+  const r = record(STATE, parsed, when);
+  if (!r.accepted){ note("bad", "Rejected: " + r.errors.join(" ") + " — state unchanged."); render(); return; }
+  STATE = r.state; save(); render();
+  const kinds = r.added.map(function(e){ return e.kind; });
+  const identical = r.added[0] && r.added[0].identical;
+  note(identical ? "warn" : "ok",
+    identical ? "Recorded as a duplicate observation. No state event written."
+              : "Recorded. Events: " + kinds.join(", "));
+});
+$("export").addEventListener("click", function(){
+  const payload = { exportedAt: new Date().toISOString(),
+    source: "Observation recorder — synthetic data, not from Outpost",
+    observationCount: STATE.observationCount,
+    events: STATE.events, comments: STATE.comments,
+    submittedAtSeen: STATE.submittedAtSeen, reviewMessagesSeen: STATE.reviewMessagesSeen };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "observation-event-log.json";
+  a.click(); URL.revokeObjectURL(a.href);
+  note("ok", "Exported " + STATE.events.length + " events.");
+});
+$("runtests").addEventListener("click", function(){
+  const out = runTests();
+  $("testout").innerHTML =
+    '<p style="font-family:var(--mono);font-size:12px;margin:0 0 9px;color:'
+    + (out.passed === out.total ? 'var(--kept)' : 'var(--gone)') + '">'
+    + out.passed + " / " + out.total + " passed</p>"
+    + '<div style="font-size:12px">' + out.results.map(function(r){
+        return '<div style="padding:3px 0;border-bottom:1px solid var(--line);color:'
+          + (r.pass ? 'var(--soft)' : 'var(--gone)') + '">'
+          + (r.pass ? "PASS  " : "FAIL  ") + esc(r.name)
+          + (r.error ? ' <span style="color:var(--gone)">' + esc(r.error) + '</span>' : '')
+          + '</div>'; }).join("") + '</div>';
+});
+
+load();
+render();
+window.__recorder = { record:record, validate:validate, emptyState:emptyState,
+  lostFromLive:lostFromLive, preserved:preserved, unrecoverable:unrecoverable,
+  queue:queue, runTests:runTests, SCENARIOS:SCENARIOS };
+</script>
+</body>
+</html>
